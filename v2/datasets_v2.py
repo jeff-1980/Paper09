@@ -290,8 +290,8 @@ def load_ottawa_split(
         train_ds=tr,
         test_ds=te,
         n_classes=3,
-        is_bearing_disjoint=True,
-        notes="Ottawa UORED 3-class (H/IR/OR): train profiles A,B trials 1,2 -> test profiles C,D trial 3.",
+        is_bearing_disjoint=False,
+        notes="Ottawa (Huang & Baddour 2018) 3 physical bearings (1 H, 1 IR, 1 OR): cross-speed-profile & cross-trial split (A,B trials 1,2 -> C,D trial 3; NOT physical-bearing disjoint).",
     )
 
 

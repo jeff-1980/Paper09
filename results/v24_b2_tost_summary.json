@@ -1,0 +1,80 @@
+{
+  "tost_5pp": {
+    "xjtu_rev|awgn|CSG3-BM3": {
+      "delta": -1.8,
+      "ci90": [
+        -3.1,
+        -0.49
+      ],
+      "margin": 5.0,
+      "p_tost": 0.00318,
+      "pass": true
+    },
+    "xjtu_rev|resonant_impulsive|CSG3-BM3": {
+      "delta": -3.85,
+      "ci90": [
+        -6.39,
+        -1.32
+      ],
+      "margin": 5.0,
+      "p_tost": 0.1948,
+      "pass": false
+    },
+    "xjtu_fold3|awgn|CSG3-BM3": {
+      "delta": -0.33,
+      "ci90": [
+        -2.69,
+        2.03
+      ],
+      "margin": 5.0,
+      "p_tost": 0.00677,
+      "pass": true
+    },
+    "xjtu_fold3|resonant_impulsive|CSG3-BM3": {
+      "delta": -7.31,
+      "ci90": [
+        -9.68,
+        -4.94
+      ],
+      "margin": 5.0,
+      "p_tost": 0.94661,
+      "pass": false
+    }
+  },
+  "bearing_equal_weight": {
+    "xjtu_rev|awgn|bm3": "88.18\u00b11.25",
+    "xjtu_rev|awgn|bm3_frozen_all": "86.58\u00b11.54",
+    "xjtu_rev|awgn|bm3_frozen_nogate": "75.76\u00b16.46",
+    "xjtu_rev|awgn|tcn_glu": "84.60\u00b10.96",
+    "xjtu_rev|resonant_impulsive|bm3": "77.52\u00b12.54",
+    "xjtu_rev|resonant_impulsive|bm3_frozen_all": "74.54\u00b12.81",
+    "xjtu_rev|resonant_impulsive|bm3_frozen_nogate": "65.89\u00b12.81",
+    "xjtu_rev|resonant_impulsive|tcn_glu": "72.43\u00b11.66",
+    "xjtu_fold3|awgn|bm3": "91.69\u00b11.17",
+    "xjtu_fold3|awgn|bm3_frozen_all": "90.91\u00b10.75",
+    "xjtu_fold3|awgn|bm3_frozen_nogate": "59.55\u00b12.68",
+    "xjtu_fold3|awgn|tcn_glu": "74.41\u00b10.75",
+    "xjtu_fold3|resonant_impulsive|bm3": "86.11\u00b11.24",
+    "xjtu_fold3|resonant_impulsive|bm3_frozen_all": "81.39\u00b11.15",
+    "xjtu_fold3|resonant_impulsive|bm3_frozen_nogate": "75.98\u00b11.46",
+    "xjtu_fold3|resonant_impulsive|tcn_glu": "81.19\u00b11.75"
+  },
+  "bearing_excl_2_5": {
+    "xjtu_rev|awgn|bm3": "88.76\u00b11.21",
+    "xjtu_rev|awgn|bm3_frozen_all": "86.96\u00b11.15",
+    "xjtu_rev|awgn|bm3_frozen_nogate": "75.33\u00b15.81",
+    "xjtu_rev|awgn|tcn_glu": "83.72\u00b11.90",
+    "xjtu_rev|resonant_impulsive|bm3": "96.29\u00b10.91",
+    "xjtu_rev|resonant_impulsive|bm3_frozen_all": "94.63\u00b11.43",
+    "xjtu_rev|resonant_impulsive|bm3_frozen_nogate": "84.55\u00b16.05",
+    "xjtu_rev|resonant_impulsive|tcn_glu": "92.02\u00b11.24",
+    "xjtu_fold3|awgn|bm3": "92.15\u00b11.13",
+    "xjtu_fold3|awgn|bm3_frozen_all": "91.70\u00b10.60",
+    "xjtu_fold3|awgn|bm3_frozen_nogate": "63.49\u00b13.27",
+    "xjtu_fold3|awgn|tcn_glu": "73.64\u00b10.69",
+    "xjtu_fold3|resonant_impulsive|bm3": "96.96\u00b10.44",
+    "xjtu_fold3|resonant_impulsive|bm3_frozen_all": "95.57\u00b10.44",
+    "xjtu_fold3|resonant_impulsive|bm3_frozen_nogate": "89.37\u00b11.79",
+    "xjtu_fold3|resonant_impulsive|tcn_glu": "89.13\u00b11.28"
+  }
+}

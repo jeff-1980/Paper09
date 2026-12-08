@@ -10,3 +10,4 @@ __pycache__/
 *.synctex.gz
 .DS_Store
 Thumbs.db
+_local_cache/
