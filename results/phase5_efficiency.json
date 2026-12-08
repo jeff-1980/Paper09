@@ -1,0 +1,82 @@
+[
+  {
+    "arm": "bm3",
+    "window_size": 2048,
+    "n_params": 177938,
+    "gpu_ms_per_win_b1": 10.9472,
+    "gpu_ms_per_win_b64": 3.4937,
+    "gpu_peak_mib_b64": 323.5,
+    "cpu_ms_per_win_b1": "cuda_only (ValueError)",
+    "status": "ok"
+  },
+  {
+    "arm": "bm3_frozen_all",
+    "window_size": 2048,
+    "n_params": 103842,
+    "gpu_ms_per_win_b1": 10.5619,
+    "gpu_ms_per_win_b64": 3.3857,
+    "gpu_peak_mib_b64": 269.12,
+    "cpu_ms_per_win_b1": "cuda_only (ValueError)",
+    "status": "ok"
+  },
+  {
+    "arm": "mamba2",
+    "window_size": 2048,
+    "n_params": 139058,
+    "gpu_ms_per_win_b1": 6.792,
+    "gpu_ms_per_win_b64": 0.5616,
+    "gpu_peak_mib_b64": 319.42,
+    "cpu_ms_per_win_b1": "cuda_only (RuntimeError)",
+    "status": "ok"
+  },
+  {
+    "arm": "mamba2_frozen",
+    "window_size": 2048,
+    "n_params": 103730,
+    "gpu_ms_per_win_b1": 6.2927,
+    "gpu_ms_per_win_b64": 0.6237,
+    "gpu_peak_mib_b64": 268.59,
+    "cpu_ms_per_win_b1": "cuda_only (ValueError)",
+    "status": "ok"
+  },
+  {
+    "arm": "mamba1",
+    "window_size": 2048,
+    "n_params": 131842,
+    "gpu_ms_per_win_b1": 4.9456,
+    "gpu_ms_per_win_b64": 0.5203,
+    "gpu_peak_mib_b64": 252.15,
+    "cpu_ms_per_win_b1": "cuda_only (RuntimeError)",
+    "status": "ok"
+  },
+  {
+    "arm": "mamba1_frozen",
+    "window_size": 2048,
+    "n_params": 111490,
+    "gpu_ms_per_win_b1": 4.0373,
+    "gpu_ms_per_win_b64": 0.6385,
+    "gpu_peak_mib_b64": 274.07,
+    "cpu_ms_per_win_b1": "cuda_only (RuntimeError)",
+    "status": "ok"
+  },
+  {
+    "arm": "s4d",
+    "window_size": 2048,
+    "n_params": 100162,
+    "gpu_ms_per_win_b1": 2.913,
+    "gpu_ms_per_win_b64": 0.2792,
+    "gpu_peak_mib_b64": 202.9,
+    "cpu_ms_per_win_b1": 168.2313,
+    "status": "ok"
+  },
+  {
+    "arm": "tcn_glu",
+    "window_size": 2048,
+    "n_params": 168706,
+    "gpu_ms_per_win_b1": 1.8557,
+    "gpu_ms_per_win_b64": 0.4654,
+    "gpu_peak_mib_b64": 203.29,
+    "cpu_ms_per_win_b1": 11.461,
+    "status": "ok"
+  }
+]

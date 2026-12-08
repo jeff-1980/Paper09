@@ -1,0 +1,245 @@
+{
+  "xjtu_fwd": {
+    "status": "PASS_G1",
+    "is_bearing_disjoint": true,
+    "train_audit": {
+      "n_windows": 5248,
+      "n_classes": 2,
+      "class_counts": {
+        "0": 4624,
+        "1": 624
+      },
+      "n_unique_bearings": 2,
+      "bearings_per_class": {
+        "0": [
+          "37.5Hz11kN_c0"
+        ],
+        "1": [
+          "37.5Hz11kN_c1"
+        ]
+      },
+      "majority_acc_pct": 88.11,
+      "chance_macro_f1_pct": 50.0
+    },
+    "test_audit": {
+      "n_windows": 5248,
+      "n_classes": 2,
+      "class_counts": {
+        "0": 3504,
+        "1": 1744
+      },
+      "n_unique_bearings": 2,
+      "bearings_per_class": {
+        "0": [
+          "40Hz10kN_c0"
+        ],
+        "1": [
+          "40Hz10kN_c1"
+        ]
+      },
+      "majority_acc_pct": 66.77,
+      "chance_macro_f1_pct": 50.0
+    },
+    "chance_floor_pct": 50.0,
+    "best_0db_f1": 88.44,
+    "best_m6db_f1": 84.0,
+    "margin_0db_pp": 38.44,
+    "margin_m6db_pp": 34.0,
+    "notes": "XJTU-SY binary IR/OR cross-condition (IR relies on 1 bearing on C2 side)."
+  },
+  "pu_expanded_disjoint": {
+    "status": "FAIL_G1_FLOOR",
+    "is_bearing_disjoint": true,
+    "train_audit": {
+      "n_windows": 12036,
+      "n_classes": 2,
+      "class_counts": {
+        "0": 6028,
+        "1": 6008
+      },
+      "n_unique_bearings": 12,
+      "bearings_per_class": {
+        "0": [
+          "KA01",
+          "KA03",
+          "KA04",
+          "KA05",
+          "KA06",
+          "KA16"
+        ],
+        "1": [
+          "KI01",
+          "KI03",
+          "KI04",
+          "KI05",
+          "KI07",
+          "KI14"
+        ]
+      },
+      "majority_acc_pct": 50.08,
+      "chance_macro_f1_pct": 50.0
+    },
+    "test_audit": {
+      "n_windows": 8028,
+      "n_classes": 2,
+      "class_counts": {
+        "0": 4015,
+        "1": 4013
+      },
+      "n_unique_bearings": 8,
+      "bearings_per_class": {
+        "0": [
+          "KA07",
+          "KA08",
+          "KA15",
+          "KA22"
+        ],
+        "1": [
+          "KI08",
+          "KI17",
+          "KI18",
+          "KI21"
+        ]
+      },
+      "majority_acc_pct": 50.01,
+      "chance_macro_f1_pct": 50.0
+    },
+    "chance_floor_pct": 50.0,
+    "best_0db_f1": 49.6,
+    "best_m6db_f1": 0.0,
+    "margin_0db_pp": -0.4,
+    "margin_m6db_pp": -50.0,
+    "notes": "PU N15_M07_F10->N09_M07_F10; train=['KA01', 'KA03', 'KA05', 'KA06', 'KA04', 'KA16', 'KI01', 'KI03', 'KI05', 'KI07', 'KI04', 'KI14'], test=['KA07', 'KA08', 'KA15', 'KA22', 'KI08', 'KI17', 'KI18', 'KI21']"
+  },
+  "ottawa_disjoint": {
+    "status": "PASS_G1",
+    "is_bearing_disjoint": true,
+    "train_audit": {
+      "n_windows": 1500,
+      "n_classes": 3,
+      "class_counts": {
+        "0": 500,
+        "1": 500,
+        "2": 500
+      },
+      "n_unique_bearings": 6,
+      "bearings_per_class": {
+        "0": [
+          "Ottawa_H_t1",
+          "Ottawa_H_t2"
+        ],
+        "1": [
+          "Ottawa_I_t1",
+          "Ottawa_I_t2"
+        ],
+        "2": [
+          "Ottawa_O_t1",
+          "Ottawa_O_t2"
+        ]
+      },
+      "majority_acc_pct": 33.33,
+      "chance_macro_f1_pct": 33.33
+    },
+    "test_audit": {
+      "n_windows": 750,
+      "n_classes": 3,
+      "class_counts": {
+        "0": 250,
+        "1": 250,
+        "2": 250
+      },
+      "n_unique_bearings": 3,
+      "bearings_per_class": {
+        "0": [
+          "Ottawa_H_t3"
+        ],
+        "1": [
+          "Ottawa_I_t3"
+        ],
+        "2": [
+          "Ottawa_O_t3"
+        ]
+      },
+      "majority_acc_pct": 33.33,
+      "chance_macro_f1_pct": 33.33
+    },
+    "chance_floor_pct": 33.33,
+    "best_0db_f1": 100.0,
+    "best_m6db_f1": 95.74,
+    "margin_0db_pp": 66.67,
+    "margin_m6db_pp": 62.41,
+    "notes": "Ottawa UORED 3-class (H/IR/OR): train profiles A,B trials 1,2 -> test profiles C,D trial 3."
+  },
+  "seu_cross_speed": {
+    "status": "PASS_G1",
+    "is_bearing_disjoint": false,
+    "train_audit": {
+      "n_windows": 2555,
+      "n_classes": 5,
+      "class_counts": {
+        "0": 511,
+        "1": 511,
+        "2": 511,
+        "3": 511,
+        "4": 511
+      },
+      "n_unique_bearings": 5,
+      "bearings_per_class": {
+        "0": [
+          "SEU_health_20_0"
+        ],
+        "1": [
+          "SEU_ball_20_0"
+        ],
+        "2": [
+          "SEU_inner_20_0"
+        ],
+        "3": [
+          "SEU_outer_20_0"
+        ],
+        "4": [
+          "SEU_comb_20_0"
+        ]
+      },
+      "majority_acc_pct": 20.0,
+      "chance_macro_f1_pct": 20.0
+    },
+    "test_audit": {
+      "n_windows": 2555,
+      "n_classes": 5,
+      "class_counts": {
+        "0": 511,
+        "1": 511,
+        "2": 511,
+        "3": 511,
+        "4": 511
+      },
+      "n_unique_bearings": 5,
+      "bearings_per_class": {
+        "0": [
+          "SEU_health_30_2"
+        ],
+        "1": [
+          "SEU_ball_30_2"
+        ],
+        "2": [
+          "SEU_inner_30_2"
+        ],
+        "3": [
+          "SEU_outer_30_2"
+        ],
+        "4": [
+          "SEU_comb_30_2"
+        ]
+      },
+      "majority_acc_pct": 20.0,
+      "chance_macro_f1_pct": 20.0
+    },
+    "chance_floor_pct": 20.0,
+    "best_0db_f1": 65.24,
+    "best_m6db_f1": 53.1,
+    "margin_0db_pp": 45.24,
+    "margin_m6db_pp": 33.1,
+    "notes": "SEU 5-class cross-speed (20Hz-0V -> 30Hz-2V); same physical bearings across speed."
+  }
+}

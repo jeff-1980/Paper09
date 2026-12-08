@@ -1,0 +1,11 @@
+# Core analysis & figure generation (CPU-only)
+numpy>=1.26.0
+scipy>=1.12.0
+scikit-learn>=1.4.0
+matplotlib>=3.8.0
+einops>=0.7.0
+
+# Full GPU training & Mamba-1/2/3 kernels (Ampere/Ada/Hopper GPU, CUDA 12.8)
+# torch==2.10.0+cu128
+# causal-conv1d==1.7.0
+# mamba-ssm==2.3.2.post1

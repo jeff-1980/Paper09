@@ -1,0 +1,559 @@
+\documentclass[preprint,12pt]{elsarticle}
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{geometry}
+\geometry{margin=1in}
+
+\journal{Mechanical Systems and Signal Processing}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Disentangling Trainability, Selectivity, and Gating in Selective State Space Models for Noisy Bearing Fault Diagnosis}
+
+\author[inst1]{Yi Wang\corref{cor1}}
+\cortext[cor1]{Corresponding author.}
+\affiliation[inst1]{organization={School of Mechanical Engineering},
+            city={Beijing},
+            country={China}}
+
+\begin{abstract}
+Selective state space models (SSMs) of the Mamba family have been rapidly adopted for rolling-element bearing fault diagnosis under noisy and cross-condition regimes, with empirical gains routinely attributed to input-dependent state selectivity. Yet standard ablation studies typically compare variants under a single fixed training budget, conflating training-protocol sensitivity with representational differences, and rarely test whether component attributions survive controlled schedule decomposition, multiple physical bearing splits, complete selectivity-by-gating factorials, receptive-field-matched convolutional baselines, or physically grounded impulsive interference. Here we conduct a 1,183-run mechanistic attribution study---comprising 822 pre-specified core runs (Phases~1--5), 116 Tier~2 targeted controls, and 245 controlled disentanglement and multi-bearing runs plus a direct forward-activation probe---spanning Mamba-1, Mamba-2, Mamba-3 (BM3), diagonal linear time-invariant (LTI) S4D, Gated-S4D, standard and wide-receptive-field Temporal Convolutional Networks (TCN-GLU, $5$\,ms and $53.2$\,ms), and a classical Hilbert Squared Envelope Spectrum MLP (SES-MLP) across four public bearing benchmarks. Five empirical findings emerge. Initially, fixed-budget ablations (50 epochs) induce severe protocol-dependent ranking inversions: under a 150-epoch protocol (including 5-epoch linear warmup) with per-arm tuned learning rates, S4D recovers $+47.14$\,pp ($p_{\mathrm{Holm}}=0.0039$, $5/5$ seeds) on Ottawa at $-6$\,dB and $+15.82$\,pp on XJTU-SY, while ungated BM3 reverses sign on XJTU-SY ($+34.11$\,pp, $p_{\mathrm{Holm}}=0.0001$, to $90.28\%$); a controlled $2\times 2$ budget-by-warmup decomposition at fixed learning rate proves that epoch budget ($+26.65$\,pp without warmup) and peak learning rate ($+22.72$\,pp)---not warmup ($-3.11$\,pp)---drive the recovery. Second, completing the $2\times 2$ Selectivity $\times$ Gating factorial reveals \emph{nonlinear modulation redundancy} in Mamba-3: retaining either input selectivity alone (\texttt{Sel+NoGate}: $96.16\%$ Ottawa AWGN, $93.37\%$ pink+impulsive, $69.34\%$ XJTU resonant impulses) or multiplicative gating alone (Constant-Scan Gated \texttt{CSG-SSM3}: $94.96\%$, $97.73\%$, $77.69\%$, $-41.6\%$ parameters) preserves noise robustness, whereas removing both simultaneously collapses Macro-F1 by $17$--$27$\,pp; direct forward probes confirm that $\mathrm{SiLU}(z)$ compresses scan standard deviation $2.0$--$2.7\times$ while doubling activation crest factor ($1.6$--$1.9 \to 3.5$--$4.6$). Third, multi-bearing XJTU-SY verification across two additional bearing-disjoint splits (\texttt{xjtu\_rev} and 3-speed \texttt{xjtu\_fold3}) confirms CSG-SSM3 parity under $-6$\,dB AWGN ($75.36\%$ and $84.26\%$) while exposing bearing-level outlier sensitivity (\texttt{Bearing2\_5} under resonant impulses) and an explicit $-8.85$\,pp cross-speed SEU counterexample. Fourth, matching TCN-GLU's receptive field to $53.2$\,ms (\texttt{tcn\_glu\_wide}) does not close the gap to CSG-SSM3 under $-6$\,dB AWGN ($+63.48$\,pp), pink+impulsive ($+33.64$\,pp), or high-frequency structural ring-downs ($4$--$6$\,kHz, $\tau=1.5$--$3.0$\,ms: $+15.82$ to $+23.26$\,pp), though wide-RF TCN matches CSG-SSM3 under dense short low-frequency shocks ($2$\,kHz, $0.5$\,ms). Fifth, Paderborn factor controls reveal a clean double dissociation: CSG-SSM3 survives a $40\%$ speed drop on held-out real bearings ($78.49\%$) but collapses on same-speed artificial-to-real transfer ($39.00\%$), whereas fixed-frequency SES-MLP exhibits the exact opposite pattern ($68.69\%$ vs.\ $53.19\%$), explaining why the compound Paderborn split fails both paradigms.
+\end{abstract}
+
+\begin{keyword}
+Bearing fault diagnosis \sep Selective state space models \sep Mamba \sep Mechanistic ablation \sep Multiplicative gating \sep Non-Gaussian impulsive noise
+\end{keyword}
+
+\end{frontmatter}
+
+% ==============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Deep sequence architectures based on selective state space models (SSMs)---beginning with Mamba-1~\citep{gu2023mamba}, structured state space duality (SSD) in Mamba-2~\citep{dao2024mamba2}, and higher-order trapezoidal/complex state transitions in Mamba-3~\citep{lahoti2026mamba3}---have been rapidly adopted for rolling-element bearing fault diagnosis~\citep{lei2020review,yi2025vibrmamba,wang2025mdbimamba,xu2025indicative,nguyen2025mlfork,lai2025denoising}. Raw industrial vibration signals exhibit long temporal horizons, quasi-periodic impact trains, non-stationary speed fluctuations, and heavy background noise~\citep{smith2015cwru,zhao2020benchmark}. Recent diagnostic studies routinely credit the empirical robustness of Mamba-based backbones to \emph{input-dependent selectivity}---the mechanism by which discretization step sizes $\Delta_t$ and input/output projections $(B_t, C_t)$ vary dynamically at every time step $t$.
+
+Attributing diagnostic robustness to selectivity alone faces three unresolved methodological confounds~\citep{lipton2018troubling,bouthillier2021variance}:
+\begin{enumerate}
+    \item \textbf{Training-protocol and convergence confounding.} Standard ablations compare selective SSMs, LTI SSMs such as S4D~\citep{gu2022s4d}, and ungated variants under a single fixed epoch budget and learning rate. If ungated or LTI architectures converge more slowly than gated selective blocks, fixed-budget truncation induces protocol-dependent ranking inversions that misattribute optimization speed to architectural capacity~\citep{shandirasegaran2026trainingdynamics}.
+    \item \textbf{Component coupling within gated SSM blocks.} Every Mamba block combines an input-dependent scan with a depthwise causal convolution and an external SwiGLU-style multiplicative gating branch $\mathrm{SiLU}(z_t) \odot y_t$~\citep{dauphin2017glu,shazeer2020glu,mehta2023gss,yu2024mambaout}. Separating selective state modulation from multiplicative gating, internal normalization, and temporal receptive field requires a complete $2\times 2$ Selectivity $\times$ Gating factorial, direct activation probing, an RMSNorm-restored ungated control, a gated LTI FFT control (Gated-S4D), and both standard ($5$\,ms) and receptive-field-matched ($53.2$\,ms) Temporal Convolutional Networks (TCN-GLU)~\citep{bai2018tcn}.
+    \item \textbf{Gaussian-only evaluation, single-split fragility, and compound domain shifts.} Industrial interference frequently combines pink ($1/f$) background noise with heavy-tailed or damped-sinusoid resonant impulsive transients and train--test SNR shifts. Meanwhile, conflating technical replicates (windows or trials) with physical replicates (distinct physical bearings) masks shortcut learning~\citep{geirhos2020shortcut}, single physical splits hide per-bearing outliers, and compound shifts (simultaneously changing speed, bearing entities, and artificial-vs.-real damage origin) obscure why both neural and classical baselines fail.
+\end{enumerate}
+
+To resolve these confounds systematically, we execute a \textbf{1,183-run} attribution suite organized into three explicitly separated tiers (full inventory in Table~\ref{tab:inventory}): (i) \textbf{822 pre-specified core runs} across Phases~1--5 (Phase~1 Physical-Unit Audit \& G1 Learnability Gate: 14 smoke runs; Phase~2 Dual-Protocol Disentanglement: 300 runs; Phase~3 Cross-Architecture Attribution: 220 runs; Phase~4 4-Regime Non-Gaussian \& OOD Noise Matrix: 280 runs; Phase~5 GPU/CPU Efficiency Benchmark: 8 profiles); (ii) \textbf{116 Tier~2 targeted controls} (115 training/evaluation runs covering RMSNorm confounding, Gated-S4D, non-BM3 ungated impulsive controls, classical Hilbert SES-MLP baselines, and damped-sinusoid resonant impulses, plus 1 Gated-S4D efficiency profile); and (iii) \textbf{245 v2.3 controlled disentanglement runs plus 1 direct gating-activation probe} covering $2\times 2$ budget-by-warmup schedule decomposition (\texttt{B1}), two additional bearing-disjoint XJTU-SY splits with per-bearing/per-class reporting (\texttt{B2}), the missing \texttt{Sel+NoGate} corner completing the $2\times 2$ Selectivity $\times$ Gating table (\texttt{B3}), a $53.2$\,ms receptive-field-matched TCN and resonant-impulse sensitivity sweep (\texttt{B4}), and Paderborn compound-shift factor disentanglement (\texttt{B5}). Table~\ref{tab:positioning} positions this study against prior work.
+
+\begin{table}[t]
+\centering
+\caption{Positioning against representative Mamba fault-diagnosis and mechanistic-ablation studies.}
+\label{tab:positioning}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Study & Dual Protocol & Multi-Gen SSM & Non-SSM / Classical & Physical-Unit & Non-Gaussian & Efficiency \\
+      & + Schedule 2$\times$2 & + 2$\times$2 Sel$\times$Gate & Controls (TCN-RF/SES) & Multi-Split & / Resonant Sens. & (GPU+CPU) \\
+\midrule
+VibrMamba~\citep{yi2025vibrmamba} & No & M1 only & No & Partial & AWGN only & Params/FLOPs \\
+MD-BiMamba~\citep{wang2025mdbimamba} & No & M1 only & No & No & AWGN only & Params \\
+MLFork~\citep{nguyen2025mlfork} & No & M1 only & No & No & AWGN only & Params \\
+MambaOut~\citep{yu2024mambaout} & No & Vision M1 & Gated CNN & N/A (Vision) & Clean & Throughput \\
+GSS~\citep{mehta2023gss} & No & Gated LTI & No & N/A (Text) & Clean & Throughput \\
+Selectivity Theory~\citep{huang2025selectivity} & No & M1 synthetic & No & N/A (Synthetic) & Clean & No \\
+\textbf{This study (1,183 runs)} & \textbf{Yes (A/B + 2$\times$2)} & \textbf{M1/M2/M3/S4D + 2$\times$2} & \textbf{TCN (5/53\,ms) + SES} & \textbf{4 bench., 3 XJTU splits} & \textbf{7 regimes + sens.} & \textbf{GPU + 1T-CPU} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+% ==============================================================================
+\section{Methodology}
+\label{sec:methods}
+
+\subsection{Unified Backbone, SSM Formulations, and Factorial Interventions}
+\label{sec:arch}
+
+Every neural model shares an identical pre-norm residual macro-architecture (\texttt{PreNormSeqBackbone} in \texttt{v2/models/ssm\_family.py}): a 1D convolutional front-end stem \texttt{Conv1d(1 $\to$ 64, kernel\_size=7, stride=2, padding=3)} mapping standardized $L=2048$-point vibration windows to $L'=1024$ tokens of width $d_{\mathrm{model}}=64$, followed by \textbf{four} pre-\texttt{LayerNorm} residual sequence-mixing layers ($h \leftarrow h + \mathcal{F}_\ell(\mathrm{LN}(h))$, $\ell=1,\dots,4$), a final \texttt{LayerNorm}, global mean pooling over time, and a linear classifier.
+
+Within this unified shell we evaluate six neural architecture families (all unidirectional/causal; expansion factor $E=2$, inner width $d_{\mathrm{inner}}=128$, state dimension $d_{\mathrm{state}}=16$, depthwise causal \texttt{conv1d} width $d_{\mathrm{conv}}=4$ for SSM blocks) plus a classical signal-processing baseline:
+\begin{enumerate}
+    \item \textbf{Mamba-3 (\texttt{bm3}):} Four-layer Mamba-3 backbone (\texttt{mamba\_ssm 2.3.2.post1}, \texttt{Mamba3} module~\citep{lahoti2026mamba3}, $177{,}938$ trainable parameters), incorporating trapezoidal discretization, complex-valued rotary state transitions, and gated RMSNorm output projection.
+    \item \textbf{Mamba-2 (\texttt{mamba2}):} Structured State Space Duality (\texttt{Mamba2}~\citep{dao2024mamba2}, $139{,}058$ parameters) with scalar-identity state transitions and chunked SSD Triton kernel.
+    \item \textbf{Mamba-1 (\texttt{mamba1}):} Classic selective S6 block (\texttt{Mamba}~\citep{gu2023mamba}, $131{,}842$ parameters) with selective scan kernel.
+    \item \textbf{S4D (\texttt{s4d}) and Gated-S4D (\texttt{gated\_s4d}):} Pure diagonal LTI state space model ($100{,}162$ parameters)~\citep{gu2022s4d} via FFT convolution without input-dependent selectivity or multiplicative output gating, plus a pure-PyTorch FFT \texttt{Gated-S4D} control ($135{,}938$ parameters) adding a SwiGLU multiplicative output gate~\citep{mehta2023gss} with zero CUDA-only scan kernels.
+    \item \textbf{Standard and Wide-RF TCN-GLU (\texttt{tcn\_glu}, \texttt{tcn\_glu\_wide}):} Parameter-matched non-SSM controls~\citep{bai2018tcn} using four causal dilated depthwise-separable convolutions paired with the exact three output-gating modes below. Standard \texttt{tcn\_glu} ($168{,}706$ parameters) uses \texttt{kernel\_size=5} and dilations $1,2,4,8$ (pre-pooling receptive field $\approx 5.0$\,ms at $25.6$\,kHz). To test receptive-field confounding directly, \texttt{tcn\_glu\_wide} uses \texttt{kernel\_size=9} and dilations $1,4,16,64$, expanding pre-pooling receptive field $>10\times$ to $1361$ samples ($53.2$\,ms, spanning $>2$ shaft revolutions at $2400$\,rpm).
+    \item \textbf{Classical Hilbert SES-MLP (\texttt{hilbert\_ses\_mlp}):} Domain signal-processing baseline computing the log-scaled Hilbert Squared Envelope Spectrum (lowest 256 positive frequency bins of $|\mathcal{H}(x)|^2$, standardized strictly on source-domain statistics) fed to a regularized two-layer MLP classifier trained exclusively on source-domain data.
+\end{enumerate}
+
+At the abstract recurrence level, a discrete selective SSM block maps $u \in \mathbb{R}^{L' \times d}$ via input-dependent parameters $(\Delta_t, B_t, C_t) = f_\theta(u_t)$ (plus trapezoidal/rotary angle projections in Mamba-3) to
+\begin{equation}
+h_t = \bar{A}(\Delta_t)\, h_{t-1} + \bar{B}(\Delta_t, B_t)\, u_t, \qquad y_t = C_t^\top h_t + D u_t,
+\label{eq:ssm}
+\end{equation}
+followed by an external output combination with gating projection $z_t = W_z u_t$:
+\begin{equation}
+\text{Multiplicative (SwiGLU):}\; o_t = y_t \odot \mathrm{SiLU}(z_t), \quad
+\text{Additive:}\; o_t = y_t + \mathrm{SiLU}(z_t), \quad
+\text{NoGate:}\; o_t = y_t.
+\label{eq:gate}
+\end{equation}
+To isolate input-dependent selectivity from static LTI filtering while preserving the exact scan kernel, we construct \textbf{Constant-Scan Gated SSMs (CSG-SSM1, CSG-SSM2, CSG-SSM3)}---conceptually related to Gated State Spaces (GSS)~\citep{mehta2023gss}---by deleting input-dependent projection weights for $(\Delta_t, B_t, C_t)$ (and trapezoidal/angle projections in \texttt{bm3\_frozen\_all}) and replacing them with input-independent learnable constants broadcast across time $t \in \{1,\dots,L'\}$. To complete the exact $2\times 2$ Selectivity $\times$ Gating factorial in Mamba-3, we additionally construct \texttt{bm3\_selective\_nogate} (\texttt{Sel+NoGate}), which retains every official input-dependent selective projection in \texttt{Mamba3} while passing \texttt{Z=None} to \texttt{mamba3\_siso\_combined}. To rule out normalization confounding when removing BM3's fused gated-RMSNorm, Tier~2 evaluates \texttt{bm3\_frozen\_nogate\_rmsnorm}, which retains unweighted RMSNorm on $y_t$ while omitting $\mathrm{SiLU}(z_t)$. Automated unit probes (\texttt{test\_mamba12\_bitwise\_freeze\_probe}, 7/7 passing tests) verify zero input dependence of all frozen scan tensors.
+
+\subsection{Physical Signal Acquisition, Bearing-Unit Audit, and G1 Learnability Gate}
+\label{sec:datasets}
+
+Table~\ref{tab:g1} documents the exact physical acquisition parameters, bearing counts, and Phase~1 G1 Learnability Gate outcomes across all four candidate benchmarks (\texttt{v2/datasets\_v2.py}). Crucially, we strictly separate \emph{physical bearings} from \emph{recording trials and windows}:
+\begin{itemize}
+    \item \textbf{XJTU-SY (\texttt{xjtu\_fwd}, \texttt{xjtu\_rev}, \texttt{xjtu\_fold3})}~\citep{wang2020xjtusy}: Native $f_s=25.6$\,kHz ($L=2048 \Rightarrow 80.0$\,ms, $\approx 3.0$--$3.2$ shaft revolutions), horizontal channel, 2-class IR/OR. The core split \texttt{xjtu\_fwd} trains on 4 bearings at $37.5$\,Hz/$11$\,kN (\texttt{Bearing2\_1, 2\_2, 2\_4, 2\_5}; 1 IR, 3 OR) and tests on 4 unseen bearings at $40$\,Hz/$10$\,kN (\texttt{Bearing3\_1, 3\_3, 3\_4, 3\_5}; 2 IR, 2 OR). To eliminate single-split fragility, \texttt{B2} adds two prespecified bearing-disjoint splits loaded per physical bearing: \texttt{xjtu\_rev} (reverse $40 \to 37.5$\,Hz, with 2 independent source IR bearings) and \texttt{xjtu\_fold3} (5 train bearings spanning all three speeds [\texttt{1\_1, 2\_2, 3\_1, 2\_1, 3\_3}] $\to$ 6 unseen test bearings [\texttt{1\_2, 1\_3, 2\_4, 2\_5, 3\_5, 3\_4}]), ensuring that all three pure-IR physical bearings in XJTU-SY are evaluated out-of-sample.
+    \item \textbf{Ottawa Variable-Speed (\texttt{ottawa})}~\citep{huang2018ottawa}: Native $f_s=200$\,kHz resampled via polyphase filtering (\texttt{resample\_poly}) to $f_s=25.6$\,kHz ($L=2048 \Rightarrow 80.0$\,ms, $\approx 1.0$--$2.4$ shaft revolutions across $12$--$30$\,Hz ramps), 3-class (Healthy/IR/OR). Because Huang \& Baddour (2018) recorded all speed profiles (A--D) and trials (1--3) on \textbf{3 physical bearings total} (1 H, 1 IR, 1 OR), splitting speed profiles A/B (trials 1--2) to profiles C/D (trial 3) is strictly a \textbf{same-bearing cross-speed-profile and cross-trial} split (\textbf{Bearing-Disjoint = No}), not an unseen-bearing split.
+    \item \textbf{SEU (\texttt{seu\_cross\_speed})}~\citep{shao2019seu}: 5-class cross-speed split ($20$\,Hz-$0$\,V $\to$ $30$\,Hz-$2$\,V) on the same 5 physical bearings (\textbf{Bearing-Disjoint = No}).
+    \item \textbf{Paderborn Expanded (\texttt{pu\_expanded}) and Factor Splits}~\citep{lessmeier2016kat}: Multi-bearing disjoint split from 12 training bearings (\texttt{KA01,03,04,05,06,16; KI01,03,04,05,07,14}) at \texttt{N15\_M07\_F10} ($1500$\,rpm) to 8 unseen test bearings (\texttt{KA07,08,15,22; KI08,17,18,21}) at \texttt{N09\_M07\_F10} ($900$\,rpm). Critically, audit of the Lessmeier et al.\ damage labels reveals a \textbf{triple compound shift}: speed drops $40\%$ ($1500 \to 900$\,rpm), physical bearing entities change, and the artificial-damage bearing proportion shifts from \textbf{8/12} in training to \textbf{3/8} in testing. Section~\ref{sec:res_v23} (\texttt{B5}) isolates these factors via two diagnostic controls: \texttt{pu\_same\_speed\_art2real} (same $1500$\,rpm, 11 artificial $\to$ 9 real bearings) and \texttt{pu\_same\_bearing\_speed} (same 9 real bearings, $1500 \to 900$\,rpm).
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Phase 1 Physical-Unit Audit, Signal Acquisition Parameters, and G1 Learnability Gate (14 smoke runs). G1 requires $\ge +15$\,pp above chance Macro-F1 at $0$\,dB AWGN; confirmatory multi-split evaluations (\texttt{xjtu\_rev}, \texttt{xjtu\_fold3}) were added subsequently in \texttt{B2}.}
+\label{tab:g1}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Dataset & $f_s$ (Eff.) / Win. & Classes & Bearing-Disjoint & Train / Test & Chance & Best $0$\,dB / $-6$\,dB & G1 Decision \\
+        &                     &         & (Physical Brg.)  & Windows      & Floor  & Macro-F1              &             \\
+\midrule
+XJTU-SY (\texttt{xjtu\_fwd}) & $25.6$\,kHz / $80$\,ms & 2 (IR/OR) & Yes ($4 \to 4$ brg.) & 5,248 / 5,248 & 50.00\% & 88.44\% / 84.00\% & \textbf{PASS} ($+38.4$\,pp) \\
+Ottawa (\texttt{ottawa})     & $25.6$\,kHz* / $80$\,ms & 3 (H/IR/OR) & No (3 brg., cross-prof.) & 1,500 / 750 & 33.33\% & 100.00\% / 95.74\% & \textbf{PASS} ($+66.7$\,pp) \\
+SEU (\texttt{seu\_cross})    & Native / 2048 pt & 5 & No (5 brg., cross-speed) & 2,555 / 2,555 & 20.00\% & 65.24\% / 53.10\% & \textbf{PASS} ($+45.2$\,pp) \\
+PU Exp. (\texttt{pu\_exp})   & $64$\,kHz / $32$\,ms & 2 (IR/OR) & Yes ($12 \to 8$; 8/12$\to$3/8 art.) & 12,036 / 8,028 & 50.00\% & 49.60\% / N/A\textsuperscript{$\dagger$} & \textbf{FAIL} ($-0.4$\,pp) \\
+\bottomrule
+\multicolumn{8}{@{}l}{\scriptsize *Ottawa native $200$\,kHz polyphase-resampled to $25.6$\,kHz. \textsuperscript{$\dagger$}PU $-6$\,dB skipped after failing G1 at $0$\,dB; factor controls in \texttt{B5}.}
+\end{tabular}}
+\end{table}
+
+As documented in Table~\ref{tab:g1}, \texttt{pu\_expanded} collapsed to chance floor at $0$\,dB ($49.60\%$ vs.\ $50.00\%$ floor; margin $-0.40$\,pp) and was excluded by the G1 screening gate (Section~\ref{sec:res_t2} verifies that classical Hilbert SES-MLP also sits at chance floor on \texttt{pu\_expanded}, and Section~\ref{sec:res_v23} disentangles its compound shift). XJTU-SY, Ottawa, and SEU passed G1 at $0$\,dB with margins of $+38.44$\,pp to $+66.67$\,pp.
+
+\subsection{Dual Training Protocol, Noise Regimes, and Statistical Inference}
+\label{sec:protocol}
+
+\textbf{Dual Protocol (Phase 2) and Schedule Isolation (\texttt{B1}).} Protocol~A (\texttt{common\_recipe}) trains every arm for 50 epochs with AdamW~\citep{loshchilov2019adamw} at fixed learning rate $10^{-3}$ and cosine decay~\citep{loshchilov2017sgdr}. Protocol~B (\texttt{per\_arm\_tuned}) trains for 150 epochs (including a 5-epoch linear warmup) and selects each arm's optimal learning rate from $\{10^{-4}, 3\times 10^{-4}, 10^{-3}\}$ on seed~0 using a \textbf{contiguous 15\% tail validation block} per $(\text{label}, \text{bearing})$ group (\texttt{split\_source\_train\_val}, preventing random adjacent-window leakage and never touching target test data), locking that learning rate across paired seeds $s \in \{0,1,2,3,4\}$. Because Protocol~A and Protocol~B simultaneously vary epoch count, warmup, and learning-rate schedule, \texttt{B1} additionally runs a controlled fixed-LR ($3\times 10^{-4}$) same-trajectory checkpoint evaluation at epochs $\{50, 100, 150\}$ alongside a full $2\times 2$ budget ($\{50, 150\}$) $\times$ warmup ($\{0, 5\}$) factorial.
+
+\textbf{Non-Gaussian, Resonant-Impulsive, and OOD Noise Regimes (Phase 4, Tier 2, \& \texttt{B4}).} Noise is calibrated to raw window power prior to per-window $z$-score standardization using deterministic split-specific RNG seeds (\texttt{test\_noise\_split\_independence}). Phase~4 evaluates: (i) \emph{Matched Pink+Impulsive} ($-6$\,dB), combining $1/f$ pink background noise with symmetric $\alpha$-stable ($\alpha=1.5$) heavy-tailed impulsive noise; (ii) \emph{Cross-Distribution OOD} ($\mathrm{AWGN}\;0\text{\,dB} \to \mathrm{Pink+Impulsive}\;-4\text{\,dB}$); (iii) \emph{SNR-Mismatched OOD} ($\mathrm{AWGN}\;0\text{\,dB} \to -6\text{\,dB}$); and (iv) \emph{Extreme SNR Extrapolation} ($\mathrm{Mixed\;AWGN} \to -8\text{\,dB}$). Tier~2 (\texttt{T2-D}) adds (v) \emph{Matched Resonant Impulsive} ($-6$\,dB): $1/f$ pink background plus $n_{\mathrm{shocks}}=8$ uniformly distributed exponentially damped sinusoidal impulses ($\tau=1.5$\,ms, $f_c=4$\,kHz at $f_s=25.6$\,kHz, bipolar amplitudes $\pm\mathcal{U}[0.6,1.4]$, $50/50$ pink-to-shock power split). To test sensitivity to shock parameters, \texttt{B4} sweeps two contrasting regimes at $-6$\,dB: \texttt{res\_fast} ($f_c=2$\,kHz, $\tau=0.5$\,ms, $n_{\mathrm{shocks}}=12$, $70\%$ shock power) and \texttt{res\_heavy} ($f_c=6$\,kHz, $\tau=3.0$\,ms, $n_{\mathrm{shocks}}=4$, $30\%$ shock power).
+
+\textbf{Statistical Inference and Equivalence Testing.} All reported confidence intervals and $p$-values reflect \textbf{seed-level (technical replicate)} uncertainty conditioned on fixed physical bearing splits ($n=5$ paired seeds, two-sided $t$-distribution 95\% CI with $df=4$, two-sided paired $t$-tests). Family-wise error is controlled via Holm-Bonferroni adjusted $p$-values ($p_{\mathrm{Holm}}$) within each test family (Phase~2: 15 tests; Phase~3 gating: 16 tests; Phase~4: 24 tests; Tier~2 global: 19 tests; \texttt{B2} multi-split: 12 tests). Wherever a null contrast ($p>0.05$) is interpreted for practical parity, we avoid equating non-significance with equivalence and instead report formal Two One-Sided Tests (TOST) with $90\%$ CIs at explicit engineering margins $\delta \in \{\pm 5, \pm 10\}$\,pp.
+
+% ==============================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Phase 2: Fixed-Budget Ablations Induce Protocol-Dependent Ranking Inversions}
+\label{sec:res_p2}
+
+Table~\ref{tab:phase2} and Fig.~\ref{fig:dual_protocol} show that 50-epoch common-recipe ablations severely distort mechanistic rankings across all three G1-admitted benchmarks.
+
+\begin{table}[t]
+\centering
+\caption{Phase 2 Dual-Protocol results at $-6$\,dB AWGN (mean $\pm$ SD Test Macro-F1 over $n=5$ paired seeds; seed-level $\Delta(\text{B}-\text{A})$ with 95\% CI, raw/Holm-adjusted $p$, held-out seeds $\{1..4\}$ $\Delta$, and Protocol~B selected LR).}
+\label{tab:phase2}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+Dataset & Arm & Proto.\ A & Proto.\ B & $\Delta(\text{B}-\text{A})$ [95\% CI] & $p_{\mathrm{raw}}$ / $p_{\mathrm{Holm}}$ & Seeds & $\Delta_{\{1..4\}}$ & $\mathrm{LR}_B$ \\
+\midrule
+\multirow{5}{*}{Ottawa}
+ & \texttt{bm3}                & $95.34\pm0.67$ & $96.16\pm1.17$ & $+0.82$ [$+0.10,+1.55$]   & .0348 / .2433 & 4/5 & $+0.86$ & $10^{-3}$ \\
+ & \texttt{bm3\_frozen\_all}   & $93.78\pm0.90$ & $94.96\pm0.79$ & $+1.18$ [$+0.34,+2.02$]   & .0178 / .1602 & 5/5 & $+1.44$ & $3\text{e-}4$ \\
+ & \texttt{bm3\_frozen\_nogate}& $61.68\pm10.08$& $72.32\pm2.79$ & $+10.64$ [$-0.02,+21.29$] & .0502 / .3014 & 5/5 & $+10.72$& $10^{-3}$ \\
+ & \texttt{bm3\_frozen\_add}   & $62.99\pm9.21$ & $71.65\pm3.32$ & $+8.66$ [$-2.73,+20.06$]  & .1024 / .3072 & 5/5 & $+8.99$ & $3\text{e-}4$ \\
+ & \texttt{s4d}                & $42.96\pm5.71$ & $90.10\pm3.54$ & \textbf{$+47.14$} [$+36.2,+58.0$] & \textbf{.0003 / .0039} & 5/5 & $+45.33$& $10^{-3}$ \\
+\midrule
+\multirow{5}{*}{SEU}
+ & \texttt{bm3}                & $56.41\pm4.60$ & $55.86\pm3.34$ & $-0.54$ [$-3.02,+1.94$]   & .5761 / .5761 & 1/5 & $-0.55$ & $3\text{e-}4$ \\
+ & \texttt{bm3\_frozen\_all}   & $50.51\pm1.45$ & $47.01\pm2.33$ & $-3.49$ [$-7.03,+0.04$]   & .0518 / .3014 & 0/5 & $-3.88$ & $10^{-3}$ \\
+ & \texttt{bm3\_frozen\_nogate}& $15.63\pm7.83$ & $25.64\pm12.21$& $+10.01$ [$+4.29,+15.73$] & .0083 / .0912 & 5/5 & $+9.91$ & $10^{-3}$ \\
+ & \texttt{bm3\_frozen\_add}   & $21.63\pm14.14$& $38.67\pm17.54$& $+17.04$ [$+3.95,+30.12$] & .0225 / .1798 & 5/5 & $+16.30$& $10^{-3}$ \\
+ & \texttt{s4d}                & $37.44\pm3.94$ & $55.65\pm3.65$ & \textbf{$+18.22$} [$+9.49,+26.94$] & .0044 / .0572 & 5/5 & $+17.99$& $10^{-3}$ \\
+\midrule
+\multirow{5}{*}{XJTU-SY}
+ & \texttt{bm3}                & $85.14\pm1.32$ & $82.62\pm3.96$ & $-2.52$ [$-6.64,+1.60$]   & .1647 / .3295 & 1/5 & $-3.11$ & $10^{-4}$ \\
+ & \texttt{bm3\_frozen\_all}   & $88.55\pm1.43$ & $86.15\pm0.76$ & $-2.40$ [$-4.87,+0.07$]   & .0543 / .3014 & 0/5 & $-2.82$ & $10^{-3}$ \\
+ & \texttt{bm3\_frozen\_nogate}& $56.17\pm3.36$ & \textbf{$90.28\pm1.23$} & \textbf{$+34.11$} [$+30.8,+37.4$] & \textbf{$<.0001$ / .0001} & 5/5 & $+34.23$& $10^{-3}$ \\
+ & \texttt{bm3\_frozen\_add}   & $65.30\pm12.67$& \textbf{$89.90\pm1.65$} & \textbf{$+24.61$} [$+8.30,+40.91$] & .0138 / .1381 & 5/5 & $+22.85$& $10^{-3}$ \\
+ & \texttt{s4d}                & $68.54\pm2.51$ & $84.36\pm5.23$ & \textbf{$+15.82$} [$+8.06,+23.58$] & .0048 / .0576 & 5/5 & $+14.88$& $10^{-3}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_dual_protocol.pdf}
+\caption{\textbf{Dual-protocol ranking inversion (Phase 2).} \textbf{a}, Paired comparison between Protocol~A (50-epoch common recipe) and Protocol~B (150-epoch, 5-epoch warmup, per-arm tuned LR) at $-6$\,dB AWGN across Ottawa, SEU, and XJTU-SY ($n=5$ seeds). S4D gains $+15.8$ to $+47.1$\,pp and ungated BM3 reverses sign on XJTU-SY ($+34.1$\,pp to $90.28\%$), whereas BM3's ungated deficit persists on Ottawa ($-22.6$\,pp below CSG-SSM3) and SEU exhibits an explicit $-8.85$\,pp counterexample for frozen BM3. \textbf{b}, Source validation Macro-F1 trajectories on XJTU-SY at $-6$\,dB confirm that BM3-NoGate and S4D are still climbing rapidly at epoch 50.}
+\label{fig:dual_protocol}
+\end{figure}
+
+Four key findings emerge from Table~\ref{tab:phase2}:
+\begin{enumerate}
+    \item \textbf{Protocol-dependent S4D recovery.} Under Protocol~A at $-6$\,dB, S4D lags full BM3 by $-52.38$\,pp on Ottawa, $-18.97$\,pp on SEU, and $-16.60$\,pp on XJTU-SY. Under Protocol~B, S4D recovers $+47.14$\,pp on Ottawa ($p_{\mathrm{Holm}}=0.0039$, $5/5$ seeds), matches BM3 on SEU ($55.65\%$ vs.\ $55.86\%$), and exceeds full BM3 on XJTU-SY ($84.36\%$ vs.\ $82.62\%$).
+    \item \textbf{Robustness to seed-0 LR selection.} Excluding seed~0 ($\Delta_{\{1..4\}}$) leaves every recovery virtually unchanged ($+45.33$\,pp on Ottawa S4D; $+34.23$\,pp on XJTU BM3-NoGate). Section~\ref{sec:res_v23} (\texttt{B1}) further decomposes Protocol~B into epoch budget, warmup, and peak LR along identical trajectories.
+    \item \textbf{Sign reversal of ungated BM3 on XJTU-SY vs.\ persistent gap on Ottawa.} On XJTU-SY $-6$\,dB, \texttt{bm3\_frozen\_nogate} surges $+34.11$\,pp ($p_{\mathrm{Holm}}=0.0001$) to $90.28\%$, exceeding both CSG-SSM3 ($86.15\%$, $\Delta=+4.13$\,pp, $p_{\mathrm{raw}}=0.0056$) and full BM3 ($82.62\%$). Conversely, on Ottawa $-6$\,dB, \texttt{bm3\_frozen\_nogate} ($72.32\%$) and \texttt{bm3\_frozen\_add} ($71.65\%$) retain $-22.64$\,pp ($p_{\mathrm{Holm}}=0.0014$) and $-23.31$\,pp ($p_{\mathrm{Holm}}=0.0015$) deficits below CSG-SSM3 ($94.96\%$).
+    \item \textbf{Explicit SEU counterexample.} On 5-class cross-speed SEU at $-6$\,dB under Protocol~B, freezing BM3 selectivity (\texttt{bm3\_frozen\_all}) reduces Macro-F1 by $-8.85$\,pp relative to full BM3 ($47.01\%$ vs.\ $55.86\%$), demonstrating that selectivity freezing is not uniformly lossless across all cross-speed multi-fault tasks.
+\end{enumerate}
+
+\subsection{Phase 3: Cross-Architecture Attribution and Conditioned Gating Reversal}
+\label{sec:res_p3}
+
+Table~\ref{tab:phase3} and Fig.~\ref{fig:cross_arch} evaluate Mamba-1, Mamba-2, Mamba-3 (BM3), and TCN-GLU under Protocol~B on Ottawa and XJTU-SY. For Mamba-1/2/3 in Phase~3, gating removal (\texttt{Frozen + NoGate}) and additive replacement (\texttt{Frozen + Add}) are applied conditioned on frozen selectivity; the unconditioned \texttt{Sel+NoGate} corner is evaluated in Section~\ref{sec:res_v23} (\texttt{B3}).
+
+\begin{table}[t]
+\centering
+\caption{Phase 3 Cross-Architecture Attribution under Protocol~B (150 epochs, $n=5$ paired seeds). Bold highlights the highest mean Macro-F1 within each dataset/SNR row.}
+\label{tab:phase3}
+\scriptsize
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Dataset / SNR & Architecture Family & Full / GLU & Frozen (CSG) & Frozen + Add & Frozen + NoGate \\
+\midrule
+\multirow{4}{*}{Ottawa ($-6$\,dB)}
+ & Mamba-1 & $97.57 \pm 0.67$ & $97.89 \pm 0.77$ & $98.00 \pm 0.45$ & \textbf{$98.11 \pm 0.54$} \\
+ & Mamba-2 & $97.12 \pm 0.59$ & $98.00 \pm 0.41$ & \textbf{$98.19 \pm 0.55$} & $98.13 \pm 0.63$ \\
+ & Mamba-3 (BM3) & \textbf{$96.16 \pm 1.17$} & $94.96 \pm 0.79$ & $71.65 \pm 3.32$ & $72.32 \pm 2.79$ \\
+ & TCN (Non-SSM) & $98.61 \pm 0.21$ & --- & \textbf{$98.67 \pm 0.51$} & $98.16 \pm 0.59$ \\
+\midrule
+\multirow{4}{*}{XJTU-SY ($0$\,dB)}
+ & Mamba-1 & \textbf{$68.03 \pm 5.25$} & $63.73 \pm 2.34$ & $59.47 \pm 1.54$ & $59.63 \pm 3.16$ \\
+ & Mamba-2 & $56.21 \pm 3.85$ & \textbf{$71.18 \pm 1.51$} & $69.39 \pm 4.24$ & $70.42 \pm 3.92$ \\
+ & Mamba-3 (BM3) & $91.20 \pm 1.38$ & $89.87 \pm 1.99$ & $93.27 \pm 1.38$ & \textbf{$93.41 \pm 1.36$} \\
+ & TCN (Non-SSM) & \textbf{$62.20 \pm 2.13$} & --- & $60.38 \pm 2.50$ & $61.12 \pm 2.50$ \\
+\midrule
+\multirow{4}{*}{XJTU-SY ($-6$\,dB)}
+ & Mamba-1 & \textbf{$73.56 \pm 2.27$} & $65.74 \pm 2.64$ & $71.25 \pm 2.31$ & $72.52 \pm 4.66$ \\
+ & Mamba-2 & $67.02 \pm 3.78$ & $70.74 \pm 1.90$ & \textbf{$76.57 \pm 2.17$} & $76.17 \pm 3.84$ \\
+ & Mamba-3 (BM3) & $82.62 \pm 3.96$ & $86.15 \pm 0.76$ & $89.90 \pm 1.65$ & \textbf{$90.28 \pm 1.23$} \\
+ & TCN (Non-SSM) & $55.91 \pm 1.64$ & --- & $63.77 \pm 2.42$ & \textbf{$65.65 \pm 2.91$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_cross_arch_forest.pdf}
+\caption{\textbf{Cross-architecture seed-level paired attribution forest plot (Phase 3, Protocol~B, $n=5$ seeds, 95\% $t$-CIs).} \textbf{a}, Freezing selectivity (\texttt{Frozen $-$ Full}) matches or improves Mamba-2 ($+14.97$\,pp at XJTU $0$\,dB, $p=0.0004$) and Mamba-3 ($+3.53$\,pp at XJTU $-6$\,dB), and matches all three generations on Ottawa $-6$\,dB. \textbf{b}, Conditioned on frozen selectivity (or GLU for TCN), removing multiplicative gating (\texttt{NoGate}) or substituting additive gating (\texttt{Additive}) improves Macro-F1 across all four families on XJTU-SY at $-6$\,dB AWGN ($+3.8$ to $+9.7$\,pp), whereas the $-22.6$\,pp \texttt{Frozen+NoGate} collapse on Ottawa is specific to Mamba-3 (BM3).}
+\label{fig:cross_arch}
+\end{figure}
+
+Phase~3 establishes two scoped empirical patterns:
+\begin{enumerate}
+    \item \textbf{Freezing selectivity mitigates cross-condition overfitting in Mamba-2 and Mamba-3.} On XJTU-SY at $0$\,dB, CSG-SSM2 (\texttt{mamba2\_frozen}) raises Macro-F1 from $56.21\%$ to $71.18\%$ ($\Delta=+14.97$\,pp, $95\%$ CI $[+11.25,+18.69]$, $p_{\mathrm{raw}}=0.0004$, $5/5$ seeds). Only Mamba-1 at $-6$\,dB shows a nominal selectivity penalty when frozen ($-7.82$\,pp, $p_{\mathrm{raw}}=0.0107$).
+    \item \textbf{Consistent multiplicative-gating reversal under XJTU-SY $-6$\,dB AWGN vs.\ BM3-specific collapse on Ottawa.} Conditioned on frozen selectivity at $-6$\,dB AWGN on XJTU-SY, replacing multiplicative gating with \texttt{NoGate} or \texttt{Additive} improves all four families: Mamba-1 ($+6.78$\,pp / $+5.52$\,pp), Mamba-2 ($+5.43$\,pp / $+5.84$\,pp), Mamba-3/BM3 ($+4.13$\,pp / $+3.75$\,pp, to $90.28\%$), and TCN ($+9.74$\,pp / $+7.86$\,pp, $p_{\mathrm{Holm}}=0.0019 / 0.0008$). Conversely, on Ottawa $-6$\,dB, ungated Mamba-1 ($98.11\%$), Mamba-2 ($98.13\%$), and TCN ($98.16\%$) suffer no drop, confirming that the $-22.64$\,pp \texttt{Frozen+NoGate} collapse is specific to BM3's internal block design. Because Ottawa and XJTU-SY differ simultaneously in bearing reuse, speed profile, fault taxonomy, and acquisition conditions, we do \emph{not} attribute this cross-dataset difference solely to variable speed; instead, Sections~\ref{sec:res_t2} and~\ref{sec:res_v23} compare AWGN against impulsive interference within the exact same XJTU-SY physical bearing splits.
+\end{enumerate}
+
+\subsection{Phase 4: Non-Gaussian Impulsive Noise and OOD Regime Boundaries}
+\label{sec:res_p4}
+
+Table~\ref{tab:phase4} and Fig.~\ref{fig:ood_matrix} report the 280-run Phase~4 matrix with formal seed-level paired contrasts and family-wise 24-test Holm-Bonferroni adjusted $p$-values.
+
+\begin{table}[t]
+\centering
+\caption{Phase 4 Seed-Level Paired Contrasts across the 4-Regime Non-Gaussian and OOD Noise Matrix (280 runs, $n=5$ paired seeds; 95\% $t$-CIs, raw and 24-test Holm-adjusted $p$, and positive seed counts). Full 24-contrast audit archived in \texttt{results/v23\_stageA\_stats.json}.}
+\label{tab:phase4}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+Dataset & Noise Regime (\texttt{train $\to$ eval}) & Contrast & $\Delta$ (pp) & 95\% CI & $p_{\mathrm{raw}}$ / $p_{\mathrm{Holm}}$ & Seeds $>0$ \\
+\midrule
+\multirow{6}{*}{Ottawa}
+ & \multirow{2}{*}{Matched \texttt{pink\_imp (-6 dB)}} & CSG-SSM3 $-$ BM3 & $-0.27$ & [$-1.13, +0.59$] & .4341 / 1.000 & 2/5 \\
+ & & BM3-NoGate $-$ CSG-SSM3 & \textbf{$-26.73$} & [$-33.56, -19.89$] & \textbf{.0004 / .0098} & 0/5 \\
+ & \multirow{2}{*}{OOD \texttt{awgn(0)$\to$pink\_imp(-4)}} & CSG-SSM3 $-$ BM3 & $-1.75$ & [$-8.95, +5.45$] & .5373 / 1.000 & 2/5 \\
+ & & BM3-NoGate $-$ CSG-SSM3 & $-13.46$ & [$-27.88, +0.95$] & .0605 / .9675 & 0/5 \\
+ & OOD \texttt{awgn(0)$\to$awgn(-6)} & CSG-SSM2 $-$ Mamba-2 & $+24.57$ & [$-2.20, +51.35$] & .0634 / .9675 & 5/5 \\
+ & OOD \texttt{awgn(Mix)$\to$awgn(-8)} & BM3-NoGate $-$ CSG-SSM3 & \textbf{$-19.72$} & [$-26.81, -12.62$] & \textbf{.0015 / .0350} & 0/5 \\
+\midrule
+\multirow{6}{*}{XJTU-SY}
+ & \multirow{3}{*}{Matched \texttt{pink\_imp (-6 dB)}} & CSG-SSM3 $-$ BM3 & $+9.54$ & [$+4.46, +14.62$] & .0065 / .1422 & 5/5 \\
+ & & BM3-NoGate $-$ CSG-SSM3 & $-19.62$ & [$-37.24, -2.01$] & .0365 / .6932 & 1/5 \\
+ & & CSG-SSM2 $-$ Mamba-2 & $+2.05$ & [$+0.17, +3.92$] & .0391 / .7030 & 5/5 \\
+ & OOD \texttt{awgn(0)$\to$pink\_imp(-4)} & CSG-SSM3 $-$ BM3 & $+8.11$ & [$-8.40, +24.62$] & .2444 / 1.000 & 5/5 \\
+ & OOD \texttt{awgn(0)$\to$awgn(-6)} & CSG-SSM3 $-$ BM3 & $+3.93$ & [$-2.79, +10.65$] & .1799 / 1.000 & 2/5 \\
+ & OOD \texttt{awgn(Mix)$\to$awgn(-8)} & CSG-SSM3 $-$ BM3 & $-4.52$ & [$-13.45, +4.41$] & .2324 / 1.000 & 1/5 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_ood_noise_matrix.pdf}
+\caption{\textbf{4-Regime non-Gaussian and OOD noise robustness matrix (Phase 4, 280 runs, $n=5$ seeds, mean $\pm$ SD Test Macro-F1).} Orange frames mark the highest mean per column. \textbf{a}, Ottawa cross-speed-profile (3 physical bearings, 3-class); \texttt{tcn\_glu} reaches $99.71\%$ on matched pink+impulsive $-6$\,dB. \textbf{b}, XJTU-SY bearing-disjoint cross-condition (4$\to$4 bearings, 2-class); CSG-SSM3 scores highest on matched pink+impulsive ($75.91\%$) and cross-distribution OOD ($52.90\%$), whereas all models collapse to $\approx 40\%$--$44\%$ under $0 \to -6$\,dB SNR mismatch.}
+\label{fig:ood_matrix}
+\end{figure}
+
+Strict family-wise Holm correction across all 24 Phase~4 contrasts sharpens interpretation:
+\begin{itemize}
+    \item \textbf{Confirmatory vs.\ exploratory impulsive contrasts.} Only two contrasts survive the 24-test Holm threshold ($\alpha=0.05$): BM3's ungated collapse on Ottawa matched pink+impulsive ($-26.73$\,pp, $p_{\mathrm{Holm}}=0.0098$) and Ottawa $\mathrm{Mix} \to -8$\,dB ($-19.72$\,pp, $p_{\mathrm{Holm}}=0.0350$). On XJTU-SY matched pink+impulsive ($-6$\,dB), CSG-SSM3 ($75.91 \pm 2.84\%$) leads full BM3 ($66.37 \pm 5.35\%$) by $+9.54$\,pp ($5/5$ seeds, $p_{\mathrm{raw}}=0.0065$) and \texttt{BM3-NoGate} drops $-19.62$\,pp ($p_{\mathrm{raw}}=0.0365$), but neither survives 24-test Holm correction ($p_{\mathrm{Holm}}=0.1422$ and $0.6932$) and both are therefore treated as directionally consistent exploratory findings corroborated by the formal Tier~2 resonant-impulse controls below.
+    \item \textbf{Explicit OOD SNR-mismatch boundaries.} Under zero-shot SNR shifts ($0 \to -6$\,dB and $\mathrm{Mix} \to -8$\,dB), all seven architectures collapse to $40\%$--$44\%$ on XJTU-SY $0 \to -6$\,dB, demonstrating that none of the tested backbones provide automatic zero-shot immunity to unseen severe SNR drops.
+\end{itemize}
+
+\subsection{Phase 5: CSG-SSM Efficiency and Single-Thread CPU Latency Audit}
+\label{sec:res_p5}
+
+Table~\ref{tab:phase5} and Fig.~\ref{fig:pareto} report the computational profile of all nine arms on $L=2048$-point windows ($80.0$\,ms at $25.6$\,kHz; NVIDIA L4 GPU, PyTorch 2.10.0+cu128, FP32, and single-threaded CPU on an Intel Core i9-11950H).
+
+\begin{table}[t]
+\centering
+\caption{Phase 5 Efficiency Benchmark ($L=2048$-pt window $=80.0$\,ms at $25.6$\,kHz; NVIDIA L4 GPU and single-thread Intel Core i9-11950H CPU single-window forward latency, 9/9 arms verified including Tier~2 \texttt{gated\_s4d}).}
+\label{tab:phase5}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Arm & Params & $\Delta$Params & GPU b1 (ms/win) & GPU b64 (ms/win) & Peak VRAM b64 (MiB) & 1T-CPU b1 (ms/win) \\
+\midrule
+\texttt{bm3} (Full)                    & 177,938 & ---        & 10.95 & 3.49 & 323.50 & CUDA-only \\
+\textbf{\texttt{bm3\_frozen\_all} (CSG-SSM3)} & \textbf{103,842} & \textbf{$-41.6\%$} & 10.56 & 3.39 & \textbf{269.12} ($-16.8\%$) & CUDA-only \\
+\texttt{mamba2} (Full)                 & 139,058 & ---        & 6.79  & 0.56 & 319.42 & CUDA-only \\
+\textbf{\texttt{mamba2\_frozen} (CSG-SSM2)}   & \textbf{103,730} & \textbf{$-25.4\%$} & 6.29  & 0.62 ($+10.7\%$) & \textbf{268.59} ($-15.9\%$) & CUDA-only \\
+\texttt{mamba1} (Full)                 & 131,842 & ---        & 4.95  & 0.52 & 252.15 & CUDA-only \\
+\textbf{\texttt{mamba1\_frozen} (CSG-SSM1)}   & \textbf{111,490} & \textbf{$-15.4\%$} & \textbf{4.04} ($-18.4\%$) & 0.64 ($+23.1\%$) & 274.07 ($+8.7\%$) & CUDA-only \\
+\texttt{s4d} (LTI SSM)                 & 100,162 & $-43.7\%$  & 2.91  & \textbf{0.28} & \textbf{202.90} & 168.23 ($>80$\,ms) \\
+\texttt{gated\_s4d} (Gated LTI FFT)    & 135,938 & $-23.6\%$  & 4.03  & 0.47 & 403.47 ($+24.7\%$) & 97.84 ($>80$\,ms) \\
+\texttt{tcn\_glu} (Non-SSM)            & 168,706 & $-5.2\%$   & \textbf{1.86} & 0.47 & 203.29 & \textbf{11.46} (model fwd) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig4_csg_pareto.pdf}
+\caption{\textbf{CSG-SSM efficiency--robustness Pareto frontier (Phase 5 + Phases 2--4).} \textbf{a}, Trainable parameters vs.\ mean $-6$\,dB AWGN Macro-F1 across Ottawa and XJTU-SY (\texttt{BM3} $\to$ \texttt{CSG-SSM3}: $-41.6\%$ params, $89.39\% \to 90.56\%$; note including SEU shifts the 3-dataset mean from $78.21\%$ to $76.04\%$, $-2.17$\,pp). \textbf{b}, Batch-64 GPU latency and peak VRAM vs.\ 4-condition severe-noise Macro-F1.}
+\label{fig:pareto}
+\end{figure}
+
+Freezing selectivity cuts trainable parameters by $15.4\%$--$41.6\%$ and peak VRAM by $15.9\%$--$16.8\%$ for CSG-SSM2/3, though broadcasting constants into uncompiled selective-scan kernels leaves them \texttt{CUDA-only}. On a single Intel Core i9-11950H CPU thread, \texttt{tcn\_glu} achieves $11.46$\,ms per $80.0$\,ms window in isolated model forward pass (vs.\ $97.84$\,ms for \texttt{gated\_s4d} and $168.23$\,ms for \texttt{s4d}); full industrial end-to-end latency additionally depends on window hop stride, sensor buffering, and I/O overhead.
+
+\subsection{Tier 2: Targeted Mechanistic Controls (115 Runs)}
+\label{sec:res_t2}
+
+Table~\ref{tab:tier2} summarizes the 115 Tier~2 runs with both raw and global 19-test Holm-adjusted $p$-values (\texttt{results/v23\_stageA\_stats.json}).
+
+\begin{table}[t]
+\centering
+\caption{Tier 2 Targeted Mechanistic Controls (115 runs, $n=5$ paired seeds; mean $\pm$ SD Test Macro-F1, 95\% $t$-CI, and paired contrasts $\Delta$ with $p_{\mathrm{raw}}$ / global 19-test $p_{\mathrm{Holm}}$).}
+\label{tab:tier2}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llllccc@{}}
+\toprule
+Block & Dataset & Arm & Noise Regime & Mean $\pm$ SD & 95\% CI & Key Paired Contrast $\Delta$ ($p_{\mathrm{raw}}$ / $p_{\mathrm{Holm}}$) \\
+\midrule
+\multirow{2}{*}{\texttt{T2-A}}
+ & Ottawa & \texttt{bm3\_nogate+RMSNorm} & \texttt{awgn (-6 dB)} & $72.68 \pm 2.17$ & $[69.99, 75.37]$ & $+0.36$ vs.\ NoGate (.675/1.0); \textbf{$-22.28$} vs.\ CSG3 (.00003/.0005) \\
+ & Ottawa & \texttt{bm3\_nogate+RMSNorm} & \texttt{pink\_imp (-6 dB)} & $73.29 \pm 5.79$ & $[66.11, 80.48]$ & $+2.29$ vs.\ NoGate (.106/.425); \textbf{$-24.44$} vs.\ CSG3 (.0011/.0143) \\
+\midrule
+\multirow{8}{*}{\texttt{T2-B}}
+ & Ottawa & \texttt{gated\_s4d} & \texttt{awgn (-6 dB)} & \textbf{$98.59 \pm 0.42$} & $[98.07, 99.10]$ & $+8.49$ vs.\ S4D (.0075/.0746); $+3.63$ vs.\ CSG3 (.0014/.0167) \\
+ & Ottawa & \texttt{gated\_s4d} & \texttt{pink\_imp (-6 dB)} & \textbf{$99.55 \pm 0.07$} & $[99.46, 99.64]$ & \textbf{$+25.16$} vs.\ S4D ($<.0001$/.0001); $+1.82$ vs.\ CSG3 (.0123/.1109) \\
+ & Ottawa & \texttt{mamba2\_frozen\_nogate} & \texttt{pink\_imp (-6 dB)} & $97.59 \pm 1.17$ & $[96.14, 99.04]$ & $-1.53$ vs.\ CSG-SSM2 (.0426/.2980) \\
+ & Ottawa & \texttt{tcn\_nogate} & \texttt{pink\_imp (-6 dB)} & $99.41 \pm 0.31$ & $[99.03, 99.79]$ & $-0.29$ vs.\ TCN-GLU (.0401/.2980) \\
+ & XJTU-SY & \texttt{gated\_s4d} & \texttt{awgn (-6 dB)} & $27.74 \pm 8.37$ & $[17.34, 38.13]$ & \textbf{$-56.63$} vs.\ S4D (.0003/.0051); \textbf{$-58.42$} vs.\ CSG3 (.0001/.0019) \\
+ & XJTU-SY & \texttt{gated\_s4d} & \texttt{pink\_imp (-6 dB)} & $50.18 \pm 2.85$ & $[46.64, 53.71]$ & $-6.84$ vs.\ S4D (.0372/.2980); \textbf{$-25.73$} vs.\ CSG3 (.0002/.0039) \\
+ & XJTU-SY & \texttt{mamba2\_frozen\_nogate} & \texttt{pink\_imp (-6 dB)} & $49.36 \pm 2.23$ & $[46.59, 52.13]$ & $-2.08$ vs.\ CSG-SSM2 (.0600/.2999) \\
+ & XJTU-SY & \texttt{tcn\_nogate} & \texttt{pink\_imp (-6 dB)} & $55.29 \pm 3.63$ & $[50.78, 59.80]$ & $-2.64$ vs.\ TCN-GLU (.2651/.7953) \\
+\midrule
+\multirow{6}{*}{\texttt{T2-C}}
+ & Ottawa & \texttt{hilbert\_ses\_mlp} & \texttt{awgn (0 / -6 dB)} & $82.21 / 62.05$ & $[80.55,83.87]$ / $[59.54,64.56]$ & $-17.8$ / $-32.9$\,pp vs.\ CSG-SSM3 \\
+ & Ottawa & \texttt{hilbert\_ses\_mlp} & \texttt{pink\_imp (-6 dB)} & $34.31 \pm 2.20$ & $[31.59, 37.04]$ & $-63.4$\,pp vs.\ CSG-SSM3 \\
+ & XJTU-SY & \texttt{hilbert\_ses\_mlp} & \texttt{awgn (0 / -6 dB)} & $40.58 / 51.59$ & $[39.91,41.25]$ / $[50.31,52.87]$ & $-49.3$ / $-34.6$\,pp vs.\ CSG-SSM3 \\
+ & XJTU-SY & \texttt{hilbert\_ses\_mlp} & \texttt{pink\_imp (-6 dB)} & $41.44 \pm 0.41$ & $[40.93, 41.95]$ & $-34.5$\,pp vs.\ CSG-SSM3 \\
+ & PU Exp. & \texttt{hilbert\_ses\_mlp} & \texttt{awgn (0 / -6 dB)} & $44.32 / 45.57$ & $[43.08,45.56]$ / $[44.14,46.99]$ & Chance floor ($\le 50\%$; compound shift, see \texttt{B5}) \\
+ & PU Exp. & \texttt{hilbert\_ses\_mlp} & \texttt{pink\_imp (-6 dB)} & $49.19 \pm 0.68$ & $[48.35, 50.04]$ & Chance floor ($\le 50\%$; compound shift, see \texttt{B5}) \\
+\midrule
+\multirow{4}{*}{\texttt{T2-D}}
+ & XJTU-SY & \texttt{bm3} (Full) & \texttt{res\_imp (-6 dB)} & \textbf{$78.95 \pm 7.30$} & $[69.88, 88.02]$ & Reference (damped sinusoid $\tau=1.5$\,ms, $f_c=4$\,kHz) \\
+ & XJTU-SY & \texttt{bm3\_frozen\_all} (CSG3) & \texttt{res\_imp (-6 dB)} & $77.69 \pm 6.85$ & $[69.18, 86.20]$ & $-1.26$ vs.\ BM3 (.772; TOST $\pm 5$:\,.205, $\pm 10$:\,.049) \\
+ & XJTU-SY & \texttt{bm3\_frozen\_nogate} & \texttt{res\_imp (-6 dB)} & $52.19 \pm 1.02$ & $[50.93, 53.46]$ & \textbf{$-25.50$} vs.\ CSG-SSM3 (.0019 / \textbf{.0206}) \\
+ & XJTU-SY & \texttt{tcn\_glu} & \texttt{res\_imp (-6 dB)} & $49.57 \pm 1.29$ & $[47.97, 51.17]$ & \textbf{$-28.12$} vs.\ CSG-SSM3 (.0008 / \textbf{.0108}) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+All primary Tier~2 contrasts survive global 19-test Holm correction: (i) restoring unweighted RMSNorm to ungated BM3 (\texttt{T2-A}) leaves $-22.28$\,pp ($p_{\mathrm{Holm}}=0.0005$) and $-24.44$\,pp ($p_{\mathrm{Holm}}=0.0143$) deficits below CSG-SSM3; (ii) \texttt{gated\_s4d} (\texttt{T2-B}) reaches $99.55\%$ on Ottawa ($+25.16$\,pp vs.\ S4D, $p_{\mathrm{Holm}}=0.0001$) yet collapses to $27.74\%$ on bearing-disjoint XJTU-SY ($-56.63$\,pp vs.\ S4D, $p_{\mathrm{Holm}}=0.0051$); (iii) classical Hilbert SES-MLP (\texttt{T2-C}) corroborates the Paderborn compound-shift floor ($44.32\%$--$49.19\%$) while trailing CSG-SSM3 by $33$--$63$\,pp on Ottawa and XJTU-SY; and (iv) under physical damped-sinusoid resonant impulses (\texttt{T2-D}), CSG-SSM3 ($77.69\%$) significantly outperforms \texttt{BM3-NoGate} ($+25.50$\,pp, $p_{\mathrm{Holm}}=0.0206$) and \texttt{tcn\_glu} ($+28.12$\,pp, $p_{\mathrm{Holm}}=0.0108$). For \texttt{CSG-SSM3 $-$ BM3} ($\Delta=-1.26$\,pp, $95\%$ CI $[-12.53,+10.02]$, $90\%$ CI $[-9.92,+7.40]$), formal TOST rejects strict $\pm 5$\,pp equivalence ($p_{\mathrm{TOST}}=0.2045$) and reaches significance only at a $\pm 10$\,pp engineering margin ($p_{\mathrm{TOST}}=0.0489$); accordingly, we report no statistically detectable degradation rather than claiming narrow equivalence.
+
+\subsection{v2.3 Controlled Disentanglement, Multi-Bearing Verification, and Mechanism Controls (245 Runs + Probe)}
+\label{sec:res_v23}
+
+To close five deeper methodological questions---isolating epoch budget from warmup (\texttt{B1}), verifying cross-bearing generalization across multiple prespecified XJTU-SY splits with per-bearing diagnostics (\texttt{B2}), completing the $2\times 2$ Selectivity $\times$ Gating factorial with direct forward activation probing (\texttt{B3}), matching TCN's receptive field ($53.2$\,ms) and sweeping resonant-impulse parameters (\texttt{B4}), and disentangling Paderborn's triple compound shift (\texttt{B5})---we executed 245 additional controlled runs plus a direct forward-activation probe (\texttt{v2/run\_v23\_controls.py}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig5_v23_dynamics_2x2.pdf}
+\caption{\textbf{Controlled schedule disentanglement (\texttt{B1}) and complete $2\times 2$ Selectivity $\times$ Gating redundancy (\texttt{B3}).} \textbf{a}, At fixed $\mathrm{lr}=3\times 10^{-4}$ ($-6$\,dB AWGN), adding 5-epoch warmup at 50 epochs yields no gain ($39.9\%$ vs.\ $43.0\%$ Ottawa S4D; $55.0\%$ vs.\ $56.2\%$ XJTU NoGate), whereas extending budget to 150 epochs without warmup drives $+26.7$\,pp / $+14.1$\,pp recovery and tuned peak LR adds the final $+22.7$\,pp / $+16.4$\,pp. \textbf{b}, Complete $2\times 2$ Mamba-3 factorial: retaining \emph{either} selectivity alone (\texttt{Sel+NoGate}) \emph{or} gating alone (\texttt{CSG-SSM3}) preserves robustness ($93$--$96\%$ Ottawa; $69$--$78\%$ XJTU resonant), whereas removing both (\texttt{Frozen+NoGate}) causes $-17$ to $-27$\,pp collapse.}
+\label{fig:v23_dynamics_2x2}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Controlled Schedule Disentanglement (\texttt{B1}, fixed $\mathrm{lr}=3\times 10^{-4}$) and Complete $2\times 2$ Selectivity $\times$ Gating Factorial (\texttt{B3}, $-6$\,dB, $n=5$ paired seeds).}
+\label{tab:v23_b1_b3}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+\multicolumn{7}{l}{\textbf{Panel A: \texttt{B1} Budget $\times$ Warmup Isolation (fixed $\mathrm{lr}=3\times 10^{-4}$, $-6$\,dB AWGN) vs.\ Protocol~B}} \\
+Dataset & Arm & \texttt{50ep\_w0} (Proto.\ A) & \texttt{50ep\_w5} & \texttt{150ep\_w0} & \texttt{150ep\_w5} (ep50$\to$150) & Proto.\ B (tuned LR) \\
+\midrule
+Ottawa & \texttt{s4d} & $42.96\pm5.71$ & $39.85\pm4.65$ & \textbf{$69.61\pm5.78$} & $67.38\pm6.92$ ($55.3\to 67.4$, $p=.0056$) & \textbf{$90.10\pm3.54$} \\
+Ottawa & \texttt{bm3\_frozen\_nogate} & $61.68\pm10.08$ & $62.13\pm10.06$ & $67.31\pm7.11$ & $67.84\pm7.20$ ($62.0\to 67.8$, $p=.0555$) & $72.32\pm2.79$ \\
+XJTU-SY & \texttt{s4d} & $68.54\pm2.51$ & $63.79\pm6.37$ & $64.03\pm1.48$ & $63.61\pm2.51$ ($63.9\to 63.6$, $p=.5283$) & \textbf{$84.37\pm5.23$} \\
+XJTU-SY & \texttt{bm3\_frozen\_nogate} & $56.17\pm3.36$ & $55.01\pm4.73$ & \textbf{$70.27\pm12.59$} & $73.84\pm13.29$ ($61.0\to 73.8$, $p=.0348$) & \textbf{$90.28\pm1.23$} \\
+\midrule
+\multicolumn{7}{l}{\textbf{Panel B: \texttt{B3} Complete $2\times 2$ Selectivity $\times$ Gating Table in Mamba-3 ($-6$\,dB)}} \\
+Dataset & Noise & \texttt{Sel+Gate} (BM3) & \texttt{Frozen+Gate} (CSG3) & \texttt{Sel+NoGate} (New) & \texttt{Frozen+NoGate} & $\Delta(\text{SelNoGate}-\text{FrozenNoGate})$ \\
+\midrule
+Ottawa & \texttt{awgn (-6 dB)} & $96.16\pm1.17$ & $94.96\pm0.79$ & \textbf{$96.16\pm1.11$} & $72.32\pm2.79$ & \textbf{$+23.84$\,pp} ($p<.0001$) \\
+Ottawa & \texttt{pink\_imp (-6 dB)} & $98.00\pm0.57$ & $97.73\pm0.92$ & \textbf{$93.37\pm3.00$} & $71.00\pm4.78$ & \textbf{$+22.36$\,pp} ($p=.0005$) \\
+XJTU-SY & \texttt{awgn (-6 dB)} & $82.62\pm3.96$ & $86.15\pm0.76$ & $83.76\pm1.91$ & \textbf{$90.28\pm1.23$} & $-6.52$\,pp ($p=.0002$) \\
+XJTU-SY & \texttt{res\_imp (-6 dB)} & $78.95\pm7.30$ & $77.69\pm6.85$ & $69.34\pm11.88$ & $52.19\pm1.02$ & \textbf{$+17.15$\,pp} ($p=.0289$) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{1. Budget and peak LR---not warmup---drive ranking inversion (\texttt{B1}).} Table~\ref{tab:v23_b1_b3} (Panel~A) and Fig.~\ref{fig:v23_dynamics_2x2}a cleanly decompose Protocol~B. On Ottawa \texttt{s4d} at fixed $\mathrm{lr}=3\times 10^{-4}$, adding 5-epoch warmup at 50 epochs produces no gain ($39.85\%$ vs.\ $42.96\%$), whereas tripling budget to 150 epochs \emph{without} warmup jumps to $69.61\%$ ($+26.65$\,pp); along the exact same trajectory, checkpoints climb from $55.28\%$ (ep~50) to $67.38\%$ (ep~150, $+12.10$\,pp, $p=0.0056$), and tuned peak LR ($10^{-3}$) adds the remaining $+22.72$\,pp to $90.10\%$. XJTU-SY \texttt{bm3\_frozen\_nogate} exhibits the identical decomposition ($56.17\% \to 55.01\%$ with warmup alone; $\to 70.27\%$ with 150 epochs alone; $\to 90.28\%$ with tuned LR).
+
+\textbf{2. Nonlinear modulation redundancy in Mamba-3 and direct gating-activation probe (\texttt{B3}).} Completing the $2\times 2$ factorial (Table~\ref{tab:v23_b1_b3}, Panel~B; Fig.~\ref{fig:v23_dynamics_2x2}b) overturns a simple ``gating is unconditionally required'' reading: \texttt{bm3\_selective\_nogate} (\texttt{Sel+NoGate}) achieves $96.16\%$ on Ottawa AWGN ($\Delta=0.00$\,pp vs.\ BM3, $p=0.986$), $93.37\%$ on Ottawa pink+impulsive ($+22.36$\,pp over \texttt{Frozen+NoGate}, $p=0.0005$), and $69.34\%$ on XJTU-SY resonant impulses ($+17.15$\,pp over \texttt{Frozen+NoGate}, $p=0.0289$). Thus, \textbf{input selectivity and multiplicative gating act as functionally substitutable nonlinear modulators in Mamba-3}: keeping \emph{either} mechanism preserves severe-noise performance, whereas stripping \emph{both} simultaneously triggers the $-17$ to $-27$\,pp collapse. Direct forward probing of trained CSG-SSM3 layers (Fig.~\ref{fig:v23_probe_pu_rf}a) reveals how multiplicative gating operates: across all four layers on XJTU-SY, $\mathrm{SiLU}(z)$ maintains a tight amplitude dispersion ($\mathrm{std}=0.319$--$0.343$) that compresses raw scan dispersion $2.0$--$2.7\times$ ($\mathrm{std}(y_{\mathrm{ssm}})=46.1$--$66.8 \to \mathrm{std}(y\odot g)=17.0$--$36.6$) while \textbf{more than doubling activation crest factor} ($1.61$--$1.72 \to 3.47$--$4.17$; Ottawa $-6$\,dB AWGN: $1.96 \to 4.64$), evidencing selective temporal peaking rather than blind smoothing.
+
+\begin{table}[t]
+\centering
+\caption{\texttt{B2} Multi-Physical-Bearing XJTU-SY Verification (\texttt{xjtu\_rev} and 3-speed \texttt{xjtu\_fold3}, $-6$\,dB, $n=5$ seeds, with per-class OR/IR F1, per-bearing accuracy, and 12-test Holm-adjusted $p$).}
+\label{tab:v23_b2}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lllcccl@{}}
+\toprule
+Split & Noise & Arm & Macro-F1 & OR / IR F1 & Key Contrast vs.\ CSG3 ($p_{\mathrm{raw}}$ / $p_{\mathrm{Holm}}$) & Mean Per-Bearing Test Acc (\%) \\
+\midrule
+\multirow{4}{*}{\texttt{xjtu\_rev}}
+ & \multirow{4}{*}{\texttt{awgn}}
+   & \texttt{bm3} & $77.16\pm1.54$ & 91.8 / 62.5 & CSG3$-$BM3: $-1.80$ (.042/.225) & 2\_1:93.5, 2\_2:84.2, 2\_4:88.6, 2\_5:86.4 \\
+ & & \texttt{bm3\_frozen\_all} (CSG3) & $75.36\pm2.47$ & 90.8 / 59.9 & Reference & 2\_1:93.3, 2\_2:81.5, 2\_4:86.1, 2\_5:85.5 \\
+ & & \texttt{bm3\_frozen\_nogate} & $63.71\pm8.25$ & 83.2 / 44.2 & NoGate$-$CSG3: $-11.65$ (.037/.225) & 2\_1:81.2, 2\_2:67.7, 2\_4:77.1, 2\_5:77.1 \\
+ & & \texttt{tcn\_glu} & $74.84\pm1.85$ & 90.8 / 58.9 & CSG3$-$TCN: $+0.51$ (.780/1.00) & 2\_1:89.9, 2\_2:80.7, 2\_4:80.6, 2\_5:87.2 \\
+\midrule
+\multirow{4}{*}{\texttt{xjtu\_rev}}
+ & \multirow{4}{*}{\texttt{res\_imp}}
+   & \texttt{bm3} & $52.28\pm3.40$ & 68.8 / 35.8 & CSG3$-$BM3: $-3.85$ (.032/.222) & 2\_1:97.6, 2\_2:91.4, 2\_4:99.9, \textbf{2\_5:21.2} \\
+ & & \texttt{bm3\_frozen\_all} (CSG3) & $48.42\pm3.57$ & 63.8 / 33.1 & Reference & 2\_1:97.0, 2\_2:87.0, 2\_4:99.9, \textbf{2\_5:14.3} \\
+ & & \texttt{bm3\_frozen\_nogate} & $41.05\pm0.98$ & 55.3 / 26.8 & \textbf{NoGate$-$CSG3: $-7.38$} (.0047/\textbf{.0373}) & 2\_1:85.4, 2\_2:73.0, 2\_4:95.3, \textbf{2\_5:9.9} \\
+ & & \texttt{tcn\_glu} & $47.30\pm1.77$ & 64.9 / 29.7 & CSG3$-$TCN: $+1.12$ (.462/1.00) & 2\_1:82.9, 2\_2:93.1, 2\_4:100.0, \textbf{2\_5:13.6} \\
+\midrule
+\multirow{4}{*}{\texttt{xjtu\_fold3}}
+ & \multirow{4}{*}{\texttt{awgn}}
+   & \texttt{bm3} & $84.59\pm2.42$ & 94.9 / 74.3 & CSG3$-$BM3: $-0.33$ (.780/1.00) & 1\_2:97.6, 1\_3:95.7, 2\_4:92.7, 2\_5:89.4, 3\_4:80.4, 3\_5:94.3 \\
+ & & \texttt{bm3\_frozen\_all} (CSG3) & $84.26\pm1.31$ & 94.4 / 74.1 & Reference & 1\_2:96.1, 1\_3:92.2, 2\_4:89.8, 2\_5:87.0, 3\_4:85.9, 3\_5:94.4 \\
+ & & \texttt{bm3\_frozen\_nogate} & $48.75\pm1.86$ & 68.4 / 29.1 & \textbf{NoGate$-$CSG3: $-35.51$} ($<.0001$/\textbf{$<.0001$}) & 1\_2:73.1, 1\_3:70.0, 2\_4:62.3, 2\_5:39.8, 3\_4:59.1, 3\_5:52.9 \\
+ & & \texttt{tcn\_glu} & $52.11\pm1.52$ & 84.0 / 20.2 & \textbf{CSG3$-$TCN: $+32.15$} ($<.0001$/\textbf{.0001}) & 1\_2:99.3, 1\_3:91.2, 2\_4:93.9, 2\_5:78.3, 3\_4:22.2, 3\_5:61.5 \\
+\midrule
+\multirow{4}{*}{\texttt{xjtu\_fold3}}
+ & \multirow{4}{*}{\texttt{res\_imp}}
+   & \texttt{bm3} & \textbf{$68.64\pm2.10$} & 84.3 / 52.9 & \textbf{CSG3$-$BM3: $-7.31$} (.0028/\textbf{.0278}) & 1\_2:100, 1\_3:100, 2\_4:99.9, \textbf{2\_5:31.9}, 3\_4:86.6, 3\_5:98.3 \\
+ & & \texttt{bm3\_frozen\_all} (CSG3) & $61.33\pm1.54$ & 78.2 / 44.5 & Reference & 1\_2:100, 1\_3:100, 2\_4:100, \textbf{2\_5:10.5}, 3\_4:82.0, 3\_5:95.9 \\
+ & & \texttt{bm3\_frozen\_nogate} & $55.87\pm0.99$ & 73.9 / 37.8 & \textbf{NoGate$-$CSG3: $-5.47$} (.0032/\textbf{.0290}) & 1\_2:98.7, 1\_3:98.7, 2\_4:97.4, \textbf{2\_5:9.1}, 3\_4:74.1, 3\_5:77.8 \\
+ & & \texttt{tcn\_glu} & $61.94\pm2.54$ & 82.6 / 41.3 & CSG3$-$TCN: $-0.61$ (.611/1.00) & 1\_2:100, 1\_3:100, 2\_4:100, \textbf{2\_5:41.5}, 3\_4:61.9, 3\_5:83.8 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{3. Multi-physical-bearing verification exposes bearing-level heterogeneity (\texttt{B2}).} Table~\ref{tab:v23_b2} evaluates two additional bearing-disjoint XJTU-SY splits. Under $-6$\,dB AWGN, CSG-SSM3 matches full BM3 on both \texttt{xjtu\_rev} ($75.36\%$ vs.\ $77.16\%$, $p_{\mathrm{Holm}}=0.225$) and 3-speed \texttt{xjtu\_fold3} ($84.26\%$ vs.\ $84.59\%$, $p_{\mathrm{Holm}}=1.00$), while \texttt{BM3-NoGate} collapses by $-35.51$\,pp ($p_{\mathrm{Holm}}<0.0001$) and CSG-SSM3 leads \texttt{tcn\_glu} by $+32.15$\,pp ($p_{\mathrm{Holm}}=0.0001$) on \texttt{xjtu\_fold3} (where \texttt{tcn\_glu} fails on unseen IR \texttt{Bearing3\_4} at $22.2\%$ vs.\ $85.9\%$ for CSG-SSM3). Under resonant impulses, \texttt{NoGate} remains significantly below CSG-SSM3 on both splits ($-7.38$\,pp, $p_{\mathrm{Holm}}=0.0373$; $-5.47$\,pp, $p_{\mathrm{Holm}}=0.0290$), while full BM3 outperforms CSG-SSM3 on \texttt{xjtu\_fold3} ($68.64\%$ vs.\ $61.33\%$, $p_{\mathrm{Holm}}=0.0278$)---driven almost entirely by a single outer-race bearing (\texttt{Bearing2\_5}, $10.5\%$--$41.5\%$ across all models) while \texttt{Bearing1\_2, 1\_3, 2\_4} remain at $99.9\%$--$100\%$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig6_v23_probe_pu_rf.pdf}
+\caption{\textbf{Direct gating probe (\texttt{B3b}), receptive-field-matched TCN control (\texttt{B4}), and Paderborn double dissociation (\texttt{B5}).} \textbf{a}, Multiplicative gating doubles mean activation crest factor across all 4 CSG-SSM3 layers on XJTU-SY ($1.61$--$1.72 \to 3.47$--$4.17$). \textbf{b}, Expanding TCN-GLU's receptive field $>10\times$ to $53.2$\,ms (\texttt{tcn\_glu\_wide}) degrades AWGN and pink+impulsive performance and leaves CSG-SSM3 ahead by $+23.3$ to $+63.5$\,pp. \textbf{c}, Paderborn factor controls reveal a clean double dissociation between end-to-end CSG-SSM3 ($39.0\%$ art$\to$real vs.\ $78.5\%$ speed drop) and classical fixed-frequency Hilbert SES-MLP ($68.7\%$ vs.\ $53.2\%$).}
+\label{fig:v23_probe_pu_rf}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{\texttt{B4} Wide-RF TCN-GLU ($53.2$\,ms) \& Resonant-Impulse Sensitivity (XJTU-SY $-6$\,dB) and \texttt{B5} Paderborn Compound-Shift Factor Disentanglement ($0$\,dB AWGN, $n=5$ seeds).}
+\label{tab:v23_b4_b5}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\multicolumn{6}{l}{\textbf{Panel A: \texttt{B4} Wide-RF TCN-GLU ($53.2$\,ms) vs.\ Standard TCN-GLU ($5$\,ms) \& CSG-SSM3 (XJTU-SY $-6$\,dB)}} \\
+Regime & \texttt{tcn\_glu} (5\,ms) & \texttt{tcn\_glu\_wide} (53.2\,ms) & \texttt{CSG-SSM3} & \texttt{BM3-NoGate} & $\Delta(\text{CSG3}-\text{TCN}_{\text{wide}})$ ($p_{\mathrm{raw}}$) \\
+\midrule
+\texttt{awgn (-6 dB)} & $55.91\pm1.63$ & $22.67\pm6.55$ & \textbf{$86.15\pm0.76$} & $90.28\pm1.23$ & \textbf{$+63.48$\,pp} ($<.0001$) \\
+\texttt{pink\_imp (-6 dB)} & $57.93\pm1.29$ & $42.27\pm6.51$ & \textbf{$75.91\pm2.84$} & $56.28\pm13.98$ & \textbf{$+33.64$\,pp} (.0002) \\
+\texttt{res\_imp (4kHz, 1.5ms)} & $49.57\pm1.29$ & $54.43\pm4.20$ & \textbf{$77.69\pm6.85$} & $52.19\pm1.02$ & \textbf{$+23.26$\,pp} (.0033) \\
+\texttt{res\_heavy (6kHz, 3.0ms)} & --- & $48.07\pm4.05$ & \textbf{$63.89\pm4.21$} & $53.32\pm4.10$ & \textbf{$+15.82$\,pp} (.0048) \\
+\texttt{res\_fast (2kHz, 0.5ms)} & --- & \textbf{$60.45\pm3.11$} & $53.09\pm3.83$ & $54.65\pm5.59$ & $-7.36$\,pp (.0505) \\
+\midrule
+\multicolumn{6}{l}{\textbf{Panel B: \texttt{B5} Paderborn (PU) Factor Disentanglement ($0$\,dB AWGN, $n=5$ seeds)}} \\
+Split & Shift Isolated & \texttt{CSG-SSM3} & \texttt{Hilbert SES-MLP} & \multicolumn{2}{l}{Diagnostic Interpretation} \\
+\midrule
+\texttt{pu\_same\_speed\_art2real} & Same 1500\,rpm, art.\ $\to$ real & $39.00\pm1.96$ & \textbf{$68.69\pm0.25$} & \multicolumn{2}{l}{Damage-origin shift breaks end-to-end SSM; fixed-freq.\ SES transfers} \\
+\texttt{pu\_same\_bearing\_speed} & Same real brg., 1500$\to$900\,rpm & \textbf{$78.49\pm2.97$} & $53.19\pm0.93$ & \multicolumn{2}{l}{40\% speed shift breaks fixed-freq.\ SES; end-to-end SSM survives} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{4. Receptive-field-matched TCN and resonant-impulse boundaries (\texttt{B4}).} Table~\ref{tab:v23_b4_b5} (Panel~A) and Fig.~\ref{fig:v23_probe_pu_rf}b refute the $5$\,ms receptive-field confound: expanding TCN-GLU's receptive field to $53.2$\,ms (\texttt{tcn\_glu\_wide}) severely degrades AWGN ($22.67\%$) and pink+impulsive ($42.27\%$) generalization and leaves CSG-SSM3 ahead by $+23.26$\,pp ($p=0.0033$) on $4$\,kHz/$1.5$\,ms resonant impulses and $+15.82$\,pp ($p=0.0048$) on $6$\,kHz/$3.0$\,ms ring-downs. However, under dense, short, low-frequency shocks (\texttt{res\_fast}: $2$\,kHz, $0.5$\,ms, $12$ shocks, $70\%$ shock power), \texttt{tcn\_glu\_wide} ($60.45\%$) edges out CSG-SSM3 ($53.09\%$, $p=0.0505$), establishing a crisp physical boundary: CSG-SSM3 excels under high-frequency structural ring-downs ($\tau \ge 1.5$\,ms, $f_c \ge 4$\,kHz), not dense short low-frequency shock trains.
+
+\textbf{5. Paderborn double dissociation (\texttt{B5}).} Table~\ref{tab:v23_b4_b5} (Panel~B) and Fig.~\ref{fig:v23_probe_pu_rf}c resolve why both CSG-SSM3 and Hilbert SES-MLP failed on \texttt{pu\_expanded}: at constant $1500$\,rpm, transferring from artificial to real damage breaks end-to-end CSG-SSM3 ($39.00\%$) while fixed-frequency SES-MLP transfers ($68.69\%$); conversely, across the $40\%$ speed drop ($1500 \to 900$\,rpm) on identical real bearings, CSG-SSM3 succeeds ($78.49\%$) while fixed-frequency SES-MLP degrades ($53.19\%$) as fault frequencies shift across fixed spectral bins. Combining both shifts simultaneously in \texttt{pu\_expanded} therefore defeated both paradigms for complementary physical reasons.
+
+% ==============================================================================
+\section{Discussion, Run Inventory, and Reproducibility}
+\label{sec:discussion}
+
+Our 1,183-run attribution suite yields four engineering guidelines for noisy bearing fault diagnosis:
+\begin{enumerate}
+    \item \textbf{Mandatory schedule-controlled convergence checks.} Comparing selective SSMs against S4D or ungated architectures under a fixed 50-epoch budget can fabricate up to $47$\,pp of illusory architectural gain; \texttt{B1} proves that epoch budget and per-arm peak LR (not warmup) govern this ranking inversion.
+    \item \textbf{Nonlinear modulation redundancy rather than unconditional selectivity.} In Mamba-3, retaining \emph{either} input selectivity (\texttt{Sel+NoGate}) \emph{or} multiplicative gating (\texttt{CSG-SSM3}, $-41.6\%$ parameters) preserves robustness under severe noise; removing both causes catastrophic collapse. Freezing selectivity is not uniformly lossless, however: explicit counterexamples arise on 5-class cross-speed SEU ($-8.85$\,pp) and \texttt{Bearing2\_5} in \texttt{xjtu\_fold3} resonant impulses ($-7.31$\,pp).
+    \item \textbf{Scoped signal-processing boundaries.} CSG-SSM3 outperforms receptive-field-matched $53.2$\,ms TCN-GLU on high-frequency structural ring-downs ($4$--$6$\,kHz, $\tau=1.5$--$3.0$\,ms, $+15.8$ to $+23.3$\,pp), but loses that margin under dense short low-frequency shocks ($2$\,kHz, $0.5$\,ms) and fails artificial-to-real transfer on Paderborn ($39.0\%$) where classical envelope spectra succeed at constant speed ($68.7\%$).
+    \item \textbf{Edge CPU anchoring.} On CPU-only gateways, \texttt{tcn\_glu} ($11.46$\,ms/win single-thread model forward pass) provides an immediately deployable baseline where Triton Mamba kernels cannot run and pure-PyTorch FFT S4D/Gated-S4D ($97.8$--$168.2$\,ms/win) exceed the $80$\,ms window duration.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Complete 1,183-Run Experimental Inventory distinguishing pre-specified core phases from revision-driven mechanistic controls.}
+\label{tab:inventory}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Tier & Module / Phase & Runs & Designation & Raw Output File \\
+\midrule
+\multirow{5}{*}{Core (822)}
+ & Phase 1: Physical-Unit Audit \& G1 Gate & 14 & Pre-specified & \texttt{phase1\_g1\_smoke.jsonl} \\
+ & Phase 2: Dual Protocol (A vs.\ B, 3 datasets) & 300 & Pre-specified & \texttt{phase2\_dual\_protocol.jsonl} \\
+ & Phase 3: Cross-Architecture (M1/M2/M3/TCN) & 220 & Pre-specified & \texttt{phase3\_cross\_arch.jsonl} \\
+ & Phase 4: 4-Regime Non-Gaussian \& OOD Matrix & 280 & Pre-specified & \texttt{phase4\_noise\_ood.jsonl} \\
+ & Phase 5: GPU/CPU Efficiency Profiles (8 arms) & 8 & Pre-specified & \texttt{phase5\_efficiency.json} \\
+\midrule
+\multirow{2}{*}{Tier 2 (116)}
+ & \texttt{T2-A/B/C/D}: RMSNorm, Gated-S4D, SES, Resonant & 115 & Revision control & \texttt{tier2\_controls.jsonl} \\
+ & \texttt{T2-EFF}: Gated-S4D Efficiency Profile & 1 & Revision control & \texttt{tier2\_gated\_s4d\_efficiency.json} \\
+\midrule
+\multirow{2}{*}{v2.3 (245+1)}
+ & \texttt{B1--B5}: Schedule 2$\times$2, XJTU Multi-Split, 2$\times$2 Sel$\times$Gate, Wide-RF TCN, PU & 245 & Revision control & \texttt{v23\_controls.jsonl} \\
+ & \texttt{B3-Probe}: Direct 4-Layer Gating Activation Probe & 1 (probe) & Revision control & \texttt{v23\_gating\_probe.json} \\
+\midrule
+\textbf{Total} & \textbf{All Audited Evaluations (+ 1 Forward Probe)} & \textbf{1,183} & \textbf{Full provenance} & \texttt{v2/analyze\_*.py} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Limitations and Scope.} Although \texttt{B2} extends bearing-disjoint evaluation to three prespecified XJTU-SY splits covering all three pure-IR physical bearings, Ottawa (3 bearings) and SEU (5 bearings) remain same-bearing cross-speed splits, and all $p$-values reflect seed-level variance conditioned on fixed bearing splits rather than population-level bearing replication. Second, our attribution is empirical: deriving a closed-form analytical theory of why input selectivity and multiplicative gating exhibit functional redundancy in Mamba-3 remains open.
+
+\textbf{Reproducibility and AI Disclosure.} All source code, 7/7 passing invariance unit tests, raw 1,183-run JSONL/JSON logs, statistical scripts (\texttt{analyze\_v2.py}, \texttt{analyze\_v21\_suppl.py}, \texttt{analyze\_tier2.py}, \texttt{analyze\_v23\_stageA.py}, \texttt{analyze\_v23\_full.py}), and figure scripts (\texttt{generate\_figures\_v2.py}, \texttt{generate\_figures\_v23.py}) are archived in the project repository (\texttt{https://github.com/jeff-1980/Paper09}, release tag \texttt{v2.3-mssp}; PyTorch 2.10.0+cu128, \texttt{mamba\_ssm 2.3.2.post1}, NVIDIA L4). Large-language-model coding assistants were used for experiment orchestration boilerplate, statistical aggregation scripts, figure layout refinement, and manuscript copy-editing; all experimental designs, executed GPU runs, forensic audits, and numerical verifications were audited directly against raw script outputs by the author.
+
+\bibliographystyle{elsarticle-num}
+\bibliography{references_v2}
+
+\end{document}

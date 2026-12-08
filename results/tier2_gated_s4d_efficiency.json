@@ -1,0 +1,8 @@
+{
+  "arm": "gated_s4d",
+  "n_params": 135938,
+  "gpu_ms_per_win_b1": 4.0336,
+  "gpu_ms_per_win_b64": 0.4729,
+  "gpu_peak_mib_b64": 403.47,
+  "cpu_ms_per_win_b1": 97.8437
+}
