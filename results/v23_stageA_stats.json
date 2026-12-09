@@ -411,74 +411,6 @@
   ],
   "tier2_family": [
     {
-      "name": "T2A_ottawa_awgn-6_rmsnorm_vs_nogate",
-      "block": "T2A",
-      "n": 5,
-      "delta": 0.36,
-      "sd": 1.8,
-      "ci95_lo": -1.87,
-      "ci95_hi": 2.6,
-      "ci90_lo": -1.35,
-      "ci90_hi": 2.08,
-      "t_stat": 0.4517,
-      "p_raw": 0.674921,
-      "pos_count": 2,
-      "neg_count": 3,
-      "p_holm_global": 1.0,
-      "p_holm_block": 0.674921
-    },
-    {
-      "name": "T2A_ottawa_awgn-6_rmsnorm_vs_csgssm3",
-      "block": "T2A",
-      "n": 5,
-      "delta": -22.28,
-      "sd": 2.33,
-      "ci95_lo": -25.18,
-      "ci95_hi": -19.38,
-      "ci90_lo": -24.5,
-      "ci90_hi": -20.06,
-      "t_stat": -21.3585,
-      "p_raw": 2.8e-05,
-      "pos_count": 0,
-      "neg_count": 5,
-      "p_holm_global": 0.000504,
-      "p_holm_block": 0.000112
-    },
-    {
-      "name": "T2A_ottawa_pink-6_rmsnorm_vs_nogate",
-      "block": "T2A",
-      "n": 5,
-      "delta": 2.29,
-      "sd": 2.46,
-      "ci95_lo": -0.77,
-      "ci95_hi": 5.35,
-      "ci90_lo": -0.06,
-      "ci90_hi": 4.64,
-      "t_stat": 2.0788,
-      "p_raw": 0.106165,
-      "pos_count": 4,
-      "neg_count": 1,
-      "p_holm_global": 0.42466,
-      "p_holm_block": 0.21233
-    },
-    {
-      "name": "T2A_ottawa_pink-6_rmsnorm_vs_csgssm3",
-      "block": "T2A",
-      "n": 5,
-      "delta": -24.44,
-      "sd": 6.5,
-      "ci95_lo": -32.51,
-      "ci95_hi": -16.36,
-      "ci90_lo": -30.64,
-      "ci90_hi": -18.23,
-      "t_stat": -8.4009,
-      "p_raw": 0.001099,
-      "pos_count": 0,
-      "neg_count": 5,
-      "p_holm_global": 0.014287,
-      "p_holm_block": 0.003297
-    },
-    {
       "name": "T2B_ottawa_disjoint_awgn-6_gateds4d_vs_s4d",
       "block": "T2B",
       "n": 5,
@@ -492,7 +424,7 @@
       "p_raw": 0.007455,
       "pos_count": 5,
       "neg_count": 0,
-      "p_holm_global": 0.07455,
+      "p_holm_global": 0.05964,
       "p_holm_block": 0.052185
     },
     {
@@ -509,7 +441,7 @@
       "p_raw": 0.001395,
       "pos_count": 5,
       "neg_count": 0,
-      "p_holm_global": 0.01674,
+      "p_holm_global": 0.01395,
       "p_holm_block": 0.01116
     },
     {
@@ -526,7 +458,7 @@
       "p_raw": 6e-06,
       "pos_count": 5,
       "neg_count": 0,
-      "p_holm_global": 0.000114,
+      "p_holm_global": 9e-05,
       "p_holm_block": 7.2e-05
     },
     {
@@ -543,7 +475,7 @@
       "p_raw": 0.01232,
       "pos_count": 5,
       "neg_count": 0,
-      "p_holm_global": 0.11088,
+      "p_holm_global": 0.08624,
       "p_holm_block": 0.07392
     },
     {
@@ -560,7 +492,7 @@
       "p_raw": 0.042559,
       "pos_count": 0,
       "neg_count": 5,
-      "p_holm_global": 0.29796,
+      "p_holm_global": 0.22347,
       "p_holm_block": 0.186225
     },
     {
@@ -577,7 +509,7 @@
       "p_raw": 0.040138,
       "pos_count": 0,
       "neg_count": 4,
-      "p_holm_global": 0.29796,
+      "p_holm_global": 0.22347,
       "p_holm_block": 0.186225
     },
     {
@@ -594,7 +526,7 @@
       "p_raw": 0.000342,
       "pos_count": 0,
       "neg_count": 5,
-      "p_holm_global": 0.00513,
+      "p_holm_global": 0.004104,
       "p_holm_block": 0.003078
     },
     {
@@ -611,7 +543,7 @@
       "p_raw": 0.000112,
       "pos_count": 0,
       "neg_count": 5,
-      "p_holm_global": 0.001904,
+      "p_holm_global": 0.001568,
       "p_holm_block": 0.001232
     },
     {
@@ -628,7 +560,7 @@
       "p_raw": 0.037245,
       "pos_count": 0,
       "neg_count": 5,
-      "p_holm_global": 0.29796,
+      "p_holm_global": 0.22347,
       "p_holm_block": 0.186225
     },
     {
@@ -645,7 +577,7 @@
       "p_raw": 0.000241,
       "pos_count": 0,
       "neg_count": 5,
-      "p_holm_global": 0.003856,
+      "p_holm_global": 0.003133,
       "p_holm_block": 0.00241
     },
     {
@@ -662,7 +594,7 @@
       "p_raw": 0.059979,
       "pos_count": 1,
       "neg_count": 4,
-      "p_holm_global": 0.299895,
+      "p_holm_global": 0.22347,
       "p_holm_block": 0.186225
     },
     {
@@ -679,7 +611,7 @@
       "p_raw": 0.265108,
       "pos_count": 2,
       "neg_count": 3,
-      "p_holm_global": 0.795324,
+      "p_holm_global": 0.530216,
       "p_holm_block": 0.265108
     },
     {
@@ -696,7 +628,7 @@
       "p_raw": 0.772039,
       "pos_count": 2,
       "neg_count": 3,
-      "p_holm_global": 1.0,
+      "p_holm_global": 0.772039,
       "p_holm_block": 0.772039
     },
     {
@@ -713,7 +645,7 @@
       "p_raw": 0.001872,
       "pos_count": 0,
       "neg_count": 5,
-      "p_holm_global": 0.020592,
+      "p_holm_global": 0.016848,
       "p_holm_block": 0.003744
     },
     {
@@ -730,7 +662,7 @@
       "p_raw": 0.000774,
       "pos_count": 5,
       "neg_count": 0,
-      "p_holm_global": 0.010836,
+      "p_holm_global": 0.008514,
       "p_holm_block": 0.002322
     }
   ],

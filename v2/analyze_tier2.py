@@ -40,7 +40,10 @@ def paired_contrast(a_by_seed, b_by_seed):
     return st
 
 def main():
-    t2 = load_jsonl(RES / "tier2_controls.jsonl")
+    t2_all = load_jsonl(RES / "tier2_controls.jsonl")
+    # Exclude retracted silent no-op T2-A rows (10 runs) while preserving archived raw log
+    t2 = [r for r in t2_all if r.get("block") != "T2A_RMSNORM"]
+    excluded_t2a = len(t2_all) - len(t2)
     p2 = load_jsonl(RES / "phase2_dual_protocol.jsonl")
     p3 = load_jsonl(RES / "phase3_cross_arch.jsonl")
     p4 = load_jsonl(RES / "phase4_noise_ood.jsonl")
@@ -69,8 +72,15 @@ def main():
             k = (r["dataset"], r["arm"], "pink_impulsive", -6.0)
             ref[k][int(r["seed"])] = float(r["final_test_macro_f1"])
 
-    summary = {"total_cells": len(t2), "groups": [], "contrasts": {}, "gated_s4d_efficiency": eff_t2, "phase5_efficiency": eff_p5}
-    print(f"=== TIER 2 TOTAL CELLS: {len(t2)} ===\n")
+    summary = {
+        "total_cells": len(t2),
+        "excluded_t2a_noop_cells": excluded_t2a,
+        "groups": [],
+        "contrasts": {},
+        "gated_s4d_efficiency": eff_t2,
+        "phase5_efficiency": eff_p5,
+    }
+    print(f"=== TIER 2 VALID CELLS: {len(t2)} (excluded {excluded_t2a} no-op T2-A cells) ===\n")
     for k in sorted(t2_grp.keys()):
         st = mean_sd_ci([t2_grp[k][s] for s in sorted(t2_grp[k])])
         entry = {"block": k[0], "dataset": k[1], "arm": k[2], "noise_type": k[3], "snr_db": k[4], **t2_meta[k], **st}
@@ -83,19 +93,7 @@ def main():
         summary["contrasts"][name] = c
         print(f"{name:55s}: Δ = {c['mean']:+6.2f} ± {c['sd']:5.2f} [{c['ci_low']:+6.2f}, {c['ci_high']:+6.2f}], t={c['t']:+6.2f}, p={c['p']:.4g}")
 
-    # T2-A: bm3_frozen_nogate_rmsnorm vs bm3_frozen_nogate & vs bm3_frozen_all on Ottawa
-    run_c("T2A_ottawa_awgn-6_rmsnorm_vs_nogate",
-          t2_grp[("T2A_RMSNORM", "ottawa_disjoint", "bm3_frozen_nogate_rmsnorm", "awgn", -6.0)],
-          ref[("ottawa_disjoint", "bm3_frozen_nogate", "awgn", -6.0)])
-    run_c("T2A_ottawa_awgn-6_rmsnorm_vs_csgssm3",
-          t2_grp[("T2A_RMSNORM", "ottawa_disjoint", "bm3_frozen_nogate_rmsnorm", "awgn", -6.0)],
-          ref[("ottawa_disjoint", "bm3_frozen_all", "awgn", -6.0)])
-    run_c("T2A_ottawa_pink-6_rmsnorm_vs_nogate",
-          t2_grp[("T2A_RMSNORM", "ottawa_disjoint", "bm3_frozen_nogate_rmsnorm", "pink_impulsive", -6.0)],
-          ref[("ottawa_disjoint", "bm3_frozen_nogate", "pink_impulsive", -6.0)])
-    run_c("T2A_ottawa_pink-6_rmsnorm_vs_csgssm3",
-          t2_grp[("T2A_RMSNORM", "ottawa_disjoint", "bm3_frozen_nogate_rmsnorm", "pink_impulsive", -6.0)],
-          ref[("ottawa_disjoint", "bm3_frozen_all", "pink_impulsive", -6.0)])
+    # T2-A excluded from active contrasts (10 archived no-op runs; see v2.6/v2.7 audit)
 
     # T2-B: Gated-S4D vs S4D & vs CSG-SSM3
     for ds in ["ottawa_disjoint", "xjtu_fwd"]:

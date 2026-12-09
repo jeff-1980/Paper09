@@ -324,22 +324,10 @@ def main() -> None:
 
     done = _load_done_keys(out_jsonl)
 
-    # 2. T2-A: BM3 RMSNorm Control on Ottawa (-6 dB AWGN & Pink+Impulsive)
-    for noise_type in ("awgn", "pink_impulsive"):
-        for seed in range(5):
-            key = ("T2A_RMSNORM", "ottawa_disjoint", "bm3_frozen_nogate_rmsnorm", noise_type, -6.0, seed)
-            if key in done:
-                continue
-            X_tr = _materialize_noisy(ds_ottawa.train_ds, noise_type, -6.0, seed=seed, split="train")
-            X_te = _materialize_noisy(ds_ottawa.test_ds, noise_type, -6.0, seed=seed, split="test")
-            res = train_one_cell(
-                "bm3_frozen_nogate_rmsnorm", X_tr, ds_ottawa.train_ds._labels,
-                X_te, ds_ottawa.test_ds._labels, ds_ottawa.n_classes, seed=seed, lr=1e-3,
-            )
-            row = {"block": "T2A_RMSNORM", "dataset": "ottawa_disjoint", "arm": "bm3_frozen_nogate_rmsnorm",
-                   "noise_type": noise_type, "snr_db": -6.0, "seed": seed, **res}
-            _append_jsonl(out_jsonl, row)
-            print(f"[T2-A] ottawa | {noise_type} | s{seed} | F1={res['final_test_macro_f1']:.2f}")
+    # 2. T2-A (RETRACTED / SKIPPED BY DEFAULT): Historical 10 runs in tier2_controls.jsonl
+    # were silent no-ops because build_tier2_model checked layers/blocks instead of mamba_layers.
+    # Because mamba_ssm 2.3.2.post1 defaults to is_outproj_norm=False, output-norm confounding
+    # is ruled out architecturally; T2-A is excluded from default execution and analysis.
 
     # 3. T2-B: Gated-S4D & non-BM3 NoGate under Pink+Impulsive (-6 dB)
     t2b_jobs = [
