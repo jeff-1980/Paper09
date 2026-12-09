@@ -76,5 +76,39 @@
     "xjtu_fold3|resonant_impulsive|bm3_frozen_all": "95.57\u00b10.44",
     "xjtu_fold3|resonant_impulsive|bm3_frozen_nogate": "89.37\u00b11.79",
     "xjtu_fold3|resonant_impulsive|tcn_glu": "89.13\u00b11.28"
+  },
+  "macro_f1_excl_2_5_fold3": {
+    "awgn|bm3": "88.84\u00b11.97",
+    "awgn|bm3_frozen_all": "89.41\u00b10.49",
+    "awgn|bm3_frozen_nogate": "57.76\u00b13.73",
+    "awgn|tcn_glu": "53.68\u00b11.62",
+    "awgn|CSG3-BM3": {
+      "delta": 0.58,
+      "sd": 1.82,
+      "p": 0.51745,
+      "per_seed": [
+        0.99,
+        2.17,
+        2.02,
+        -0.04,
+        -2.26
+      ]
+    },
+    "resonant_impulsive|bm3": "94.82\u00b10.82",
+    "resonant_impulsive|bm3_frozen_all": "92.27\u00b10.81",
+    "resonant_impulsive|bm3_frozen_nogate": "82.36\u00b13.11",
+    "resonant_impulsive|tcn_glu": "80.26\u00b12.28",
+    "resonant_impulsive|CSG3-BM3": {
+      "delta": -2.55,
+      "sd": 0.43,
+      "p": 0.00019,
+      "per_seed": [
+        -2.86,
+        -2.25,
+        -2.53,
+        -2.03,
+        -3.08
+      ]
+    }
   }
 }

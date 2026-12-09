@@ -135,6 +135,7 @@ def main() -> None:
     s_vals = [u3["intact_test_macro_f1"], u3["time_shuffled_mean"]]
     s_sds = [0.0, u3["time_shuffled_sd"]]
     bars_s = ax2.bar([0, 1], s_vals, 0.52, yerr=s_sds, capsize=3, color=[C_GREEN, C_VERM], edgecolor="black", linewidth=0.6)
+    ax2.axhline(40.04, color="black", linestyle=":", linewidth=0.9, label="Majority-class baseline (40.0%)")
     for bar, v in zip(bars_s, s_vals):
         ax2.text(bar.get_x() + bar.get_width() / 2, v + 1.8, f"{v:.1f}%", ha="center", va="bottom", fontsize=7.8, fontweight="bold")
     ax2.annotate(f"Δ = {u3['delta_shuffled_minus_intact']:+.1f} pp", xy=(0.5, 55), ha="center", fontsize=8.0, fontweight="bold", color=C_VERM)
@@ -144,6 +145,7 @@ def main() -> None:
     ax2.set_ylabel("Target Test Macro-F1 (%)")
     ax2.set_title("(b) Time-Shuffled Gating Perturbation (U3)", fontweight="bold")
     ax2.grid(axis="y", linestyle=":", alpha=0.45)
+    ax2.legend(frameon=False, loc="upper right", fontsize=6.6)
 
     # Panel (c): Complete Paderborn Factor Matrix (B5 + U4)
     b5 = {x["dataset"]: x for x in v23["B5_pu_factors"]}
