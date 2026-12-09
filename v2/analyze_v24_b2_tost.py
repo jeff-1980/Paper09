@@ -120,12 +120,18 @@ def main() -> None:
         se = float(sh.std(ddof=1) / math.sqrt(len(sh)))
         tc = float(stats.t.ppf(0.975, df=len(sh) - 1))
         _, p_sh = stats.ttest_1samp(sh, 0.0)
+        sh_no0 = sh[1:]
+        m_no0 = float(sh_no0.mean())
+        se_no0 = float(sh_no0.std(ddof=1) / math.sqrt(len(sh_no0)))
+        tc_no0 = float(stats.t.ppf(0.975, df=len(sh_no0) - 1))
         gap_shifts[f"{ds}|{weak}-{ref}"] = {
             "protA_gap": round(float(gaps["common_recipe"].mean()), 2),
             "protB_gap": round(float(gaps["per_arm_tuned"].mean()), 2),
             "shift": round(m, 2),
             "ci95": [round(m - tc * se, 2), round(m + tc * se, 2)],
             "p_raw": round(float(p_sh), 5),
+            "shift_seeds_1_to_4": round(m_no0, 2),
+            "ci95_seeds_1_to_4": [round(m_no0 - tc_no0 * se_no0, 2), round(m_no0 + tc_no0 * se_no0, 2)],
         }
     out["phase2_model_gap_shifts_m6db"] = gap_shifts
 
