@@ -172,17 +172,19 @@ def main() -> None:
         "tier2_family": t2_rows,
         "t2d_equivalence_tost": t2d_tost,
         "pu_composition_audit": pu_audit,
-        "inventory_938": {
+        "historical_v22_inventory_938": {
+            "status": "HISTORICAL PRE-v2.6 SNAPSHOT (includes 10 retracted no-op T2-A runs; active v2.7/v2.8 total is 1,253 valid runs + 2 probes)",
             "preregistered_phase1_g1_smoke": 14,
             "preregistered_phase2_dual_protocol": 300,
             "preregistered_phase3_cross_arch": 220,
             "preregistered_phase4_noise_ood": 280,
             "preregistered_phase5_efficiency": 8,
             "preregistered_subtotal": 822,
-            "revision_tier2_controls": 115,
+            "revision_tier2_controls_historical_incl_10_t2a_noop": 115,
+            "revision_tier2_controls_valid_excl_t2a": 105,
             "revision_tier2_efficiency": 1,
-            "revision_subtotal": 116,
-            "grand_total": 938,
+            "revision_subtotal_historical": 116,
+            "grand_total_historical_v22": 938,
         },
     }
     (RES / "v23_stageA_stats.json").write_text(json.dumps(out, indent=2), encoding="utf-8")

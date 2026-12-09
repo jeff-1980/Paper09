@@ -144,7 +144,7 @@ def fig1_dual_protocol(summary: dict, p2_raw: list[dict]) -> None:
         ax2.fill_between(epochs, mean_c - sd_c, np.minimum(100, mean_c + sd_c), color=col, alpha=0.14)
 
     ax2.axvline(50, color="#333333", lw=1.1, ls=":")
-    ax2.text(52.5, 58, "Protocol A\ntruncation\n(epoch 50)", fontsize=7.5, color="#333333", va="bottom")
+    ax2.text(52.5, 58, "Protocol B,\nepoch 50", fontsize=7.5, color="#333333", va="bottom")
     ax2.set_xlim(5, 150)
     ax2.set_ylim(45, 102)
     ax2.set_xlabel("Training Epoch (Protocol B, XJTU -6 dB)")

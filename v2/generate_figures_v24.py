@@ -79,7 +79,7 @@ def main() -> None:
     # Panel (b): U2 Single-Batch Unified Resonant-Impulse 2x2 + Multi-RF TCN + Band SES
     u2_2x2 = u["U2_2x2"]
     u2_b = {x["arm"]: x for x in u["U2_baselines"]}
-    b_lbls = ["Sel+Gate\n(BM3)", "Frozen+Gate\n(CSG3)", "Sel+\nNoGate", "Frozen+\nNoGate", "TCN\n5 ms", "TCN\n16.4 ms", "TCN\n53.2 ms", "Band\nSES"]
+    b_lbls = ["Sel+Gate\n(BM3)", "Frozen+Gate\n(CSG3)", "Sel+\nNoGate", "Frozen+\nNoGate", "TCN\n5.0 ms", "TCN\n16.7 ms", "TCN\n53.4 ms", "Band\nSES"]
     b_vals = [
         u2_2x2["bm3"]["mean"], u2_2x2["csg_ssm3"]["mean"], u2_2x2["sel_nogate"]["mean"], u2_2x2["frozen_nogate"]["mean"],
         u2_b["tcn_glu"]["test_f1"]["mean"], u2_b["tcn_glu_med"]["test_f1"]["mean"], u2_b["tcn_glu_wide"]["test_f1"]["mean"], u2_b["band_ses_mlp"]["test_f1"]["mean"],
@@ -172,7 +172,7 @@ def main() -> None:
     ax3.set_xticklabels(pu_lbls, fontsize=7.0)
     ax3.set_ylim(20, 98)
     ax3.set_ylabel("Target Test Macro-F1 (%) at 0 dB")
-    ax3.set_title("(c) Paderborn Factor Disentanglement (B5+U4)", fontweight="bold")
+    ax3.set_title("(c) Paderborn Diagnostic Controls (B5+U4)", fontweight="bold")
     ax3.grid(axis="y", linestyle=":", alpha=0.45)
     ax3.legend(frameon=False, loc="upper left", fontsize=6.8)
 

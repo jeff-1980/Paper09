@@ -1,6 +1,6 @@
 # Paper09 — Disentangling Trainability, Selectivity, and Gating in Selective State Space Models for Noisy Bearing Fault Diagnosis
 
-Official reproducibility repository for **Paper 9 (`v2.7`, target: *Mechanical Systems and Signal Processing*)**, containing all source code, unit tests, Colab execution notebooks, 1,253 valid audited raw JSONL/JSON logs (+ 2 forward/perturbation gating probes; 10 archived no-op `T2-A` runs excluded from default runner & analysis), statistical audit scripts, and 600 DPI figures.
+Official reproducibility repository for **Paper 9 (`v2.8`, target: *Mechanical Systems and Signal Processing*)**, containing all source code, unit tests, Colab execution notebooks, 1,253 valid audited raw JSONL/JSON logs (+ 2 forward/perturbation gating probes; 10 archived no-op `T2-A` runs excluded from default runner & analysis), statistical audit scripts, and 600 DPI figures.
 
 ## 1. Repository Layout
 
@@ -15,7 +15,7 @@ Official reproducibility repository for **Paper 9 (`v2.7`, target: *Mechanical S
   - `v2/colab/` — Ready-to-run Colab L4/A100 notebooks (`Paper9_v2_Colab_Runner.ipynb`, `Paper9_v2_Tier2_Controls.ipynb`, `Paper9_v23_MSSP_Controls.ipynb`, `Paper9_v24_Unified_Controls.ipynb`)
 - `bearmamba3/`, `recheck/`, `bm3_*.py`, `models_extended.py` — Mamba-3 / S4D / Paderborn / XJTU-SY backend modules
 - `results/` — Complete raw JSONL/JSON logs for all **1,253 valid runs + 2 mechanistic probes** (plus 10 archived no-op `T2-A` runs) and verified summary tables
-- `manuscript/` — LaTeX source (`main_v2_7.tex`, `references_v2.bib`, 51 verified references), compiled PDF (`main_v2_7.pdf`), and 600 DPI figures (`figures/fig1`–`fig6`, including `fig5_v24_unified_2x2` & `fig6_v24_u3_u4_controls`)
+- `manuscript/` — LaTeX source (`main_v2_8.tex`, `references_v2.bib`, 51 verified references), compiled PDF (`main_v2_8.pdf`), and 600 DPI figures (`figures/fig1`–`fig6`, including `fig5_v24_unified_2x2` & `fig6_v24_u3_u4_controls`)
 - `SHA256SUMS.txt` — Cryptographic checksums for all raw result logs, manuscript PDF, and figures
 
 ## 2. Complete 1,253-Run Valid Inventory (+ 2 Probes; 10 Archived No-Op `T2-A` Runs Excluded)
