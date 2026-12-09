@@ -149,7 +149,7 @@ def fig1_dual_protocol(summary: dict, p2_raw: list[dict]) -> None:
     ax2.set_ylim(45, 102)
     ax2.set_xlabel("Training Epoch (Protocol B, XJTU -6 dB)")
     ax2.set_ylabel("Source Validation Macro-F1 (%)")
-    ax2.set_title("b  Convergence trajectories expose 50-ep artifact", loc="left", pad=8)
+    ax2.set_title("b  Convergence trajectories show schedule dependence", loc="left", pad=8)
     ax2.grid(True, linestyle="--", alpha=0.35)
     ax2.legend(loc="lower right", frameon=True, framealpha=0.92, edgecolor="#cccccc")
 
