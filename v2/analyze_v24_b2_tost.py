@@ -97,6 +97,38 @@ def main() -> None:
                     "per_seed": [round(float(x), 2) for x in fd],
                 }
 
+    # Leave-one-outer-race-bearing-out sensitivity on xjtu_fold3 resonant impulses
+    loo = {}
+    for ex in ("Bearing2_5", "Bearing1_2", "Bearing1_3", "Bearing2_4", "Bearing3_5"):
+        bm = [recon_xjtu_fold3_macro_f1(r["per_bearing"], (ex,)) for r in b2 if r["dataset"] == "xjtu_fold3" and r["noise_type"] == "resonant_impulsive" and r["arm"] == "bm3"]
+        cs = [recon_xjtu_fold3_macro_f1(r["per_bearing"], (ex,)) for r in b2 if r["dataset"] == "xjtu_fold3" and r["noise_type"] == "resonant_impulsive" and r["arm"] == "bm3_frozen_all"]
+        d = np.array(cs) - np.array(bm)
+        loo[ex] = {"delta": round(float(d.mean()), 2), "sd": round(float(d.std(ddof=1)), 2)}
+    out["xjtu_fold3_res_loo_or"] = loo
+
+    # Phase 2 direct model-gap shifts between Protocol A (common_recipe) and Protocol B (per_arm_tuned) at -6 dB AWGN
+    p2 = [json.loads(l) for l in (RES / "phase2_dual_protocol.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    gap_shifts = {}
+    for ds, weak, ref in (("ottawa_disjoint", "s4d", "bm3"), ("xjtu_fwd", "bm3_frozen_nogate", "bm3")):
+        gaps = {}
+        for prot in ("common_recipe", "per_arm_tuned"):
+            w = {r["seed"]: r["final_test_macro_f1"] for r in p2 if r["dataset"] == ds and r["protocol"] == prot and r["eval_snr_db"] == -6.0 and r["arm"] == weak}
+            rf = {r["seed"]: r["final_test_macro_f1"] for r in p2 if r["dataset"] == ds and r["protocol"] == prot and r["eval_snr_db"] == -6.0 and r["arm"] == ref}
+            gaps[prot] = np.array([w[s] - rf[s] for s in sorted(w)], dtype=float)
+        sh = gaps["per_arm_tuned"] - gaps["common_recipe"]
+        m = float(sh.mean())
+        se = float(sh.std(ddof=1) / math.sqrt(len(sh)))
+        tc = float(stats.t.ppf(0.975, df=len(sh) - 1))
+        _, p_sh = stats.ttest_1samp(sh, 0.0)
+        gap_shifts[f"{ds}|{weak}-{ref}"] = {
+            "protA_gap": round(float(gaps["common_recipe"].mean()), 2),
+            "protB_gap": round(float(gaps["per_arm_tuned"].mean()), 2),
+            "shift": round(m, 2),
+            "ci95": [round(m - tc * se, 2), round(m + tc * se, 2)],
+            "p_raw": round(float(p_sh), 5),
+        }
+    out["phase2_model_gap_shifts_m6db"] = gap_shifts
+
     (RES / "v24_b2_tost_summary.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     print(json.dumps(out, indent=2))
 

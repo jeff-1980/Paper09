@@ -110,5 +110,49 @@
         -3.08
       ]
     }
+  },
+  "xjtu_fold3_res_loo_or": {
+    "Bearing2_5": {
+      "delta": -2.55,
+      "sd": 0.43
+    },
+    "Bearing1_2": {
+      "delta": -8.96,
+      "sd": 3.12
+    },
+    "Bearing1_3": {
+      "delta": -7.88,
+      "sd": 2.7
+    },
+    "Bearing2_4": {
+      "delta": -7.45,
+      "sd": 2.54
+    },
+    "Bearing3_5": {
+      "delta": -8.05,
+      "sd": 2.82
+    }
+  },
+  "phase2_model_gap_shifts_m6db": {
+    "ottawa_disjoint|s4d-bm3": {
+      "protA_gap": -52.38,
+      "protB_gap": -6.07,
+      "shift": 46.31,
+      "ci95": [
+        35.13,
+        57.5
+      ],
+      "p_raw": 0.00033
+    },
+    "xjtu_fwd|bm3_frozen_nogate-bm3": {
+      "protA_gap": -28.97,
+      "protB_gap": 7.66,
+      "shift": 36.63,
+      "ci95": [
+        29.92,
+        43.34
+      ],
+      "p_raw": 0.00011
+    }
   }
 }
