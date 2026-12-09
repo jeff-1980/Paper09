@@ -162,7 +162,7 @@ def main() -> None:
 
     bp1 = ax3.bar(xpu - wpu, csg_v, wpu, yerr=csg_s, capsize=2, color=C_GREEN, edgecolor="black", linewidth=0.5, label="CSG-SSM3")
     bp2 = ax3.bar(xpu, ses_v, wpu, yerr=ses_s, capsize=2, color=C_PURPLE, edgecolor="black", linewidth=0.5, label="Hilbert SES-MLP")
-    bp3 = ax3.bar([2 + wpu], [ord_v[2]], wpu, yerr=[ord_s[2]], capsize=2, color=C_ORANGE, edgecolor="black", linewidth=0.5, label="Order-Norm SES")
+    bp3 = ax3.bar([2 + wpu], [ord_v[2]], wpu, yerr=[ord_s[2]], capsize=2, color=C_ORANGE, edgecolor="black", linewidth=0.5, label="Resample + Pad SES")
     for bars, sds in ((bp1, csg_s), (bp2, ses_s)):
         for bar, sd in zip(bars, sds):
             h = bar.get_height()

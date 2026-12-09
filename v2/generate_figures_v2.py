@@ -69,7 +69,7 @@ def fig1_dual_protocol(summary: dict, p2_raw: list[dict]) -> None:
     arms = [
         ("bm3", "BM3 (Full)"),
         ("bm3_frozen_all", "CSG-SSM3"),
-        ("bm3_frozen_nogate", "BM3-NoGate"),
+        ("bm3_frozen_nogate", "Frozen+NoGate"),
         ("s4d", "S4D"),
     ]
     y_positions = []
@@ -125,7 +125,7 @@ def fig1_dual_protocol(summary: dict, p2_raw: list[dict]) -> None:
     arm_styles = [
         ("bm3", "BM3 (Full)", C_BLUE, "-"),
         ("bm3_frozen_all", "CSG-SSM3", C_GREEN, "-"),
-        ("bm3_frozen_nogate", "BM3-NoGate", C_ORANGE, "--"),
+        ("bm3_frozen_nogate", "Frozen+NoGate", C_ORANGE, "--"),
         ("s4d", "S4D", C_PURPLE, "-."),
     ]
     for arm_key, arm_lbl, col, ls in arm_styles:
@@ -261,7 +261,7 @@ def fig3_ood_noise_matrix(summary: dict) -> None:
     arms = [
         ("bm3", "BM3 (Full)"),
         ("bm3_frozen_all", "CSG-SSM3"),
-        ("bm3_frozen_nogate", "BM3-NoGate"),
+        ("bm3_frozen_nogate", "Frozen+NoGate"),
         ("mamba2", "Mamba-2"),
         ("mamba2_frozen", "CSG-SSM2"),
         ("s4d", "S4D"),
